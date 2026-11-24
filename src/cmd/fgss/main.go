@@ -33,7 +33,8 @@ func main() {
 			usage()
 			os.Exit(2)
 		}
-		if err := remote.New().Run(os.Args[2], plugin.Resolve(os.Args[3])); err != nil {
+		job := remote.Job{Target: os.Args[2], File: plugin.Resolve(os.Args[3])}
+		if err := remote.New().Run(job); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}
