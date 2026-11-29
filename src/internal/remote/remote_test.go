@@ -44,7 +44,7 @@ func TestRunUploadsThenExecutes(t *testing.T) {
 	if m == nil {
 		t.Fatalf("scp call = %q", lines[0])
 	}
-	want := "ssh alice@host chmod +x '" + m[1] + "' && '" + m[1] + "'; rc=$?; rm -f '" + m[1] + "'; exit $rc"
+	want := "ssh -q alice@host chmod +x '" + m[1] + "' && '" + m[1] + "'; rc=$?; rm -f '" + m[1] + "'; exit $rc"
 	if lines[1] != want {
 		t.Errorf("ssh call = %q, want %q", lines[1], want)
 	}
@@ -119,10 +119,27 @@ func TestRunStopsWhenUploadFails(t *testing.T) {
 	r := newRunner(stub(t, dir, "scp", log, "1"), stub(t, dir, "ssh", log, "0"))
 
 	err := r.Run(Job{Target: "host", File: "x.sh"})
-	if err == nil || !strings.HasPrefix(err.Error(), "scp:") {
-		t.Fatalf("want scp error, got %v", err)
+	if err == nil || err.Error() != "upload failed" {
+		t.Fatalf("want \"upload failed\", got %v", err)
 	}
 	if b, _ := os.ReadFile(log); strings.Contains(string(b), "ssh ") {
 		t.Errorf("ssh must not run after a failed upload: %q", b)
+	}
+}
+
+func TestRunHidesToolErrors(t *testing.T) {
+	cases := []struct{ scp, ssh, want string }{
+		{"255", "0", "could not connect to the server"},
+		{"0", "255", "connection to the server was lost during script execution"},
+		{"0", "3", "script exited with status 3"},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		log := filepath.Join(dir, "log")
+		r := newRunner(stub(t, dir, "scp", log, c.scp), stub(t, dir, "ssh", log, c.ssh))
+		err := r.Run(Job{Target: "host", File: "x.sh"})
+		if err == nil || err.Error() != c.want {
+			t.Errorf("scp=%s ssh=%s: got %v, want %q", c.scp, c.ssh, err, c.want)
+		}
 	}
 }
