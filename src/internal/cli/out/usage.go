@@ -14,9 +14,13 @@ import (
 func Usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
   fgss [options] run [run-options] <host> <script|path> [script-args...]
+  fgss hosts [query...]
+  fgss plugins
+  fgss completion <bash|zsh|fish>
   fgss version
 
-  <host>     user@host or an ssh alias from ~/.ssh/config
+  <host>     user@host, an ssh alias from ~/.ssh/config, or a part of one
+             alias (must match exactly one host; see "fgss hosts <part>")
   <script>   a path, or a name resolved in %s as <name> or <name>.sh
   script-args are passed to the script unchanged, flags included.
 

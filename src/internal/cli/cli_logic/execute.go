@@ -78,6 +78,12 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 		cli_out.Usage(stdout)
 	case "run":
 		return runCmd(rest[1:], stdout, stderr, log)
+	case "hosts":
+		return hostsCmd(rest[1:], stdout, stderr, log)
+	case "plugins":
+		return pluginsCmd(rest[1:], stdout, stderr, log)
+	case "completion":
+		return completionCmd(rest[1:], stdout, stderr, log)
 	default:
 		log.Error("unknown command", "command", rest[0])
 		fmt.Fprintf(stderr, "fgss: unknown command %q\n\n", rest[0])
@@ -97,6 +103,9 @@ func runCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 		log.Error("invalid run arguments", "err", err)
 		fmt.Fprintln(stderr, "fgss:", err)
 		cli_out.Usage(stderr)
+		return exitUsage
+	}
+	if !resolveHost(&job, stderr, log) {
 		return exitUsage
 	}
 	resolved := plugin.Resolve(job.File)

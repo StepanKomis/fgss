@@ -1,0 +1,63 @@
+#compdef fgss
+# fgss zsh completion: put this file in $fpath as _fgss, or
+#   source <(fgss completion zsh)
+_fgss() {
+    local i w cmd= pos=0
+    for ((i = 2; i < CURRENT; i++)); do
+        w=${words[i]}
+        [[ $w == -* ]] && continue
+        if [[ -z $cmd ]]; then cmd=$w; else ((pos++)); fi
+    done
+
+    if [[ -z $cmd ]]; then
+        if [[ $PREFIX == -* ]]; then
+            compadd -- -h --help --version --verbose
+        else
+            compadd -- run hosts plugins version help completion
+        fi
+        return
+    fi
+
+    case $cmd in
+    run)
+        if ((pos == 0)); then
+            local -a names disp
+            local line
+            for line in ${(f)"$(fgss hosts --desc -- "$PREFIX" 2>/dev/null)"}; do
+                names+=(${line%%$'\t'*})
+                disp+=("${line%%$'\t'*}  ${line#*$'\t'}")
+            done
+            # Show the matches as a selectable menu under the command line.
+            zstyle ':completion:*:*:fgss:*' menu select
+            # -U: the candidates are already filtered (by substring);
+            # do not let zsh drop those that are not prefix matches.
+            # -d shows "alias  user@host"; -l lists one per line.
+            compadd -U -l -d disp -a names
+        elif ((pos == 1)); then
+            # <script>: installed plugins and runnable files in ".";
+            # a typed path falls back to ordinary file completion.
+            if [[ $PREFIX == */* ]]; then
+                _files
+            else
+                local -a names disp
+                local line
+                for line in ${(f)"$(fgss plugins --desc -- "$PREFIX" 2>/dev/null)"}; do
+                    names+=(${line%%$'\t'*})
+                    disp+=("${line%%$'\t'*}  (${line#*$'\t'})")
+                done
+                compadd -U -l -d disp -a names
+            fi
+        else
+            _files
+        fi
+        ;;
+    completion)
+        ((pos == 0)) && compadd -- bash zsh fish
+        ;;
+    esac
+}
+if [[ $funcstack[1] == _fgss ]]; then
+    _fgss "$@"
+else
+    compdef _fgss fgss
+fi

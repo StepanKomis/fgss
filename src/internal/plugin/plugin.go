@@ -6,6 +6,8 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 )
 
 // DefaultDir is where packages install the bundled plugins.
@@ -39,4 +41,47 @@ func Resolve(arg string) string {
 		}
 	}
 	return arg
+}
+
+// List returns the names of the plugins in Dir, sorted, as they can be given
+// to Resolve: a trailing ".sh" is dropped (Resolve adds it back).
+func List() []string {
+	entries, err := os.ReadDir(Dir())
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range entries {
+		if !isFile(filepath.Join(Dir(), e.Name())) {
+			continue
+		}
+		names = append(names, strings.TrimSuffix(e.Name(), ".sh"))
+	}
+	sort.Strings(names)
+	return names
+}
+
+// Local returns the runnable files in dir that Resolve would accept as given
+// (executables and *.sh scripts; no directories, no dotfiles), sorted.
+func Local(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range entries {
+		n := e.Name()
+		if strings.HasPrefix(n, ".") {
+			continue
+		}
+		fi, err := os.Stat(filepath.Join(dir, n)) // follows symlinks
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		if fi.Mode().Perm()&0o111 != 0 || strings.HasSuffix(n, ".sh") {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
