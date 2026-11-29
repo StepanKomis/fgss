@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strings"
 )
 
 const (
@@ -66,11 +68,25 @@ func (l *Logger) Close() error {
 	return errors.Join(errs...)
 }
 
-// Dir returns the directory the logs are written to. FGSS_LOG_DIR overrides
-// it; otherwise it is $XDG_STATE_HOME/fgss, or ~/.local/state/fgss.
+// SystemDir is the world-writable (sticky, like /tmp) directory the packages
+// install. Each user logs into their own subdirectory of it.
+var SystemDir = "/var/log/fgss"
+
+// Dir returns the directory this user's logs are written to:
+//
+//  1. $FGSS_LOG_DIR, if set;
+//  2. SystemDir/<username>, created 0700 so users cannot read each other's logs;
+//  3. if that is not possible (fgss not installed from a package, or no
+//     permission), $XDG_STATE_HOME/fgss or ~/.local/state/fgss.
 func Dir() (string, error) {
 	if d := os.Getenv("FGSS_LOG_DIR"); d != "" {
 		return d, nil
+	}
+	if u, err := user.Current(); err == nil {
+		d := filepath.Join(SystemDir, strings.ReplaceAll(u.Username, string(filepath.Separator), "_"))
+		if os.MkdirAll(d, 0o700) == nil {
+			return d, nil
+		}
 	}
 	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
 		return filepath.Join(d, "fgss"), nil

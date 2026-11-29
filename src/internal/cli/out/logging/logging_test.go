@@ -60,3 +60,38 @@ func TestAppends(t *testing.T) {
 		t.Errorf("want 2 entries, got %d", n)
 	}
 }
+
+func TestDir(t *testing.T) {
+	t.Setenv("FGSS_LOG_DIR", "")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(t.TempDir(), "state"))
+	old := SystemDir
+	defer func() { SystemDir = old }()
+
+	// Usable system dir: logs go to <system>/<username>, private to the user.
+	SystemDir = filepath.Join(t.TempDir(), "log", "fgss")
+	d, err := Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(d) != SystemDir {
+		t.Errorf("Dir() = %q, want a subdirectory of %q", d, SystemDir)
+	}
+	if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("user dir = %v, %v; want mode 0700", fi, err)
+	}
+
+	// Unusable system dir (a file is in the way): fall back to XDG state.
+	blocker := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(blocker, nil, 0o600)
+	SystemDir = blocker
+	d, _ = Dir()
+	if want := filepath.Join(os.Getenv("XDG_STATE_HOME"), "fgss"); d != want {
+		t.Errorf("fallback Dir() = %q, want %q", d, want)
+	}
+
+	// Explicit override wins.
+	t.Setenv("FGSS_LOG_DIR", "/x")
+	if d, _ := Dir(); d != "/x" {
+		t.Errorf("override Dir() = %q", d)
+	}
+}
