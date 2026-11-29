@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # health.sh: read-only host snapshot. Safe to run anywhere.
 set -u
 section() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # certs.sh: TLS certificate expiry. Read-only.
 # Usage: certs [warn-days=30] [host:port ...]   (local files + given endpoints)
 set -u

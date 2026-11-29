@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # disk.sh: disk space, inodes, biggest dirs, deleted-but-open files. Read-only.
 set -u
 section() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }

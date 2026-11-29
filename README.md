@@ -198,4 +198,9 @@ src/internal/version/         version string
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+The fgss program is licensed under the Apache License 2.0, see [LICENSE](LICENSE).
+
+The bundled plugins in [scripts/](scripts/) (and `dev-scripts/`) are licensed under
+the GNU General Public License v3.0 or later, see [scripts/LICENSE](scripts/LICENSE).
+They run on the remote host as separate programs and are not linked with fgss. Scripts
+you write yourself and run with fgss are not affected by either license.
