@@ -17,10 +17,12 @@ import (
 
 // hostsCmd handles `fgss hosts [--names] [query...]`: list the inventory
 // (~/.ssh/config), optionally narrowed to hosts matching every query term.
-// --names prints only aliases, one per line, for shell completion.
+// --names prints only aliases, one per line, for shell completion; with
+// --desc each line is "alias<TAB>user@host" so shells can show a menu.
 func hostsCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 	fs := cli_out.NewFlagSet("hosts", stderr)
 	names := fs.Bool("names", false, "print only aliases, one per line")
+	desc := fs.Bool("desc", false, "like --names, with a tab and user@host after each alias")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -39,9 +41,13 @@ func hostsCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 	found := inventory.Search(all, query)
 	log.Info("hosts", "query", query, "found", len(found))
 
-	if *names {
+	if *names || *desc {
 		for _, h := range found {
-			fmt.Fprintln(stdout, h.Alias)
+			if *desc {
+				fmt.Fprintf(stdout, "%s\t%s\n", h.Alias, h.Target())
+			} else {
+				fmt.Fprintln(stdout, h.Alias)
+			}
 		}
 		return exitOK
 	}

@@ -14,8 +14,8 @@ func TestWrite(t *testing.T) {
 		if err := Write(&b, sh); err != nil {
 			t.Fatalf("%s: %v", sh, err)
 		}
-		if !strings.Contains(b.String(), "fgss hosts --names") {
-			t.Errorf("%s script does not call fgss hosts --names", sh)
+		if !strings.Contains(b.String(), "fgss hosts --") {
+			t.Errorf("%s script does not call fgss hosts --", sh)
 		}
 	}
 	if err := Write(&bytes.Buffer{}, "tcsh"); err == nil {

@@ -15,6 +15,7 @@ func Usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
   fgss [options] run [run-options] <host> <script|path> [script-args...]
   fgss hosts [query...]
+  fgss plugins
   fgss completion <bash|zsh|fish>
   fgss version
 

@@ -80,6 +80,8 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 		return runCmd(rest[1:], stdout, stderr, log)
 	case "hosts":
 		return hostsCmd(rest[1:], stdout, stderr, log)
+	case "plugins":
+		return pluginsCmd(rest[1:], stdout, stderr, log)
 	case "completion":
 		return completionCmd(rest[1:], stdout, stderr, log)
 	default:

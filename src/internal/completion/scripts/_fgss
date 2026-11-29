@@ -13,7 +13,7 @@ _fgss() {
         if [[ $PREFIX == -* ]]; then
             compadd -- -h --help --version --verbose
         else
-            compadd -- run hosts version help completion
+            compadd -- run hosts plugins version help completion
         fi
         return
     fi
@@ -21,11 +21,32 @@ _fgss() {
     case $cmd in
     run)
         if ((pos == 0)); then
-            local -a hosts
-            hosts=(${(f)"$(fgss hosts --names -- "$PREFIX" 2>/dev/null)"})
+            local -a names disp
+            local line
+            for line in ${(f)"$(fgss hosts --desc -- "$PREFIX" 2>/dev/null)"}; do
+                names+=(${line%%$'\t'*})
+                disp+=("${line%%$'\t'*}  ${line#*$'\t'}")
+            done
+            # Show the matches as a selectable menu under the command line.
+            zstyle ':completion:*:*:fgss:*' menu select
             # -U: the candidates are already filtered (by substring);
             # do not let zsh drop those that are not prefix matches.
-            compadd -U -a hosts
+            # -d shows "alias  user@host"; -l lists one per line.
+            compadd -U -l -d disp -a names
+        elif ((pos == 1)); then
+            # <script>: installed plugins and runnable files in ".";
+            # a typed path falls back to ordinary file completion.
+            if [[ $PREFIX == */* ]]; then
+                _files
+            else
+                local -a names disp
+                local line
+                for line in ${(f)"$(fgss plugins --desc -- "$PREFIX" 2>/dev/null)"}; do
+                    names+=(${line%%$'\t'*})
+                    disp+=("${line%%$'\t'*}  (${line#*$'\t'})")
+                done
+                compadd -U -l -d disp -a names
+            fi
         else
             _files
         fi

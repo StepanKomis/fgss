@@ -11,7 +11,7 @@ _fgss() {
         if [[ $cur == -* ]]; then
             COMPREPLY=($(compgen -W "-h --help --version --verbose" -- "$cur"))
         else
-            COMPREPLY=($(compgen -W "run hosts version help completion" -- "$cur"))
+            COMPREPLY=($(compgen -W "run hosts plugins version help completion" -- "$cur"))
         fi
         return
     fi
@@ -22,6 +22,16 @@ _fgss() {
             # Substring matches, so no prefix filtering here.
             local IFS=$'\n'
             COMPREPLY=($(fgss hosts --names -- "$cur" 2>/dev/null))
+        elif ((pos == 1)); then
+            # <script>: installed plugins and runnable files in ".";
+            # a typed path falls back to ordinary file completion.
+            if [[ $cur == */* ]]; then
+                compopt -o default 2>/dev/null
+                COMPREPLY=()
+            else
+                local IFS=$'\n'
+                COMPREPLY=($(fgss plugins -- "$cur" 2>/dev/null))
+            fi
         else
             compopt -o default 2>/dev/null
             COMPREPLY=()

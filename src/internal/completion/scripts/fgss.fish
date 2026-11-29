@@ -14,14 +14,16 @@ function __fgss_at --description 'true if the first word is $argv[1] and the cur
 end
 
 function __fgss_hosts
-    fgss hosts --names -- (commandline -ct) 2>/dev/null
+    fgss hosts --desc -- (commandline -ct) 2>/dev/null
 end
 
 complete -c fgss -f
-complete -c fgss -n 'test (count (__fgss_args)) -eq 0' -a 'run hosts version help completion'
+complete -c fgss -n 'test (count (__fgss_args)) -eq 0' -a 'run hosts plugins version help completion'
 complete -c fgss -s h -l help -d 'show help'
 complete -c fgss -l version -d 'print the version'
 complete -c fgss -l verbose -d 'verbose output'
 complete -c fgss -n '__fgss_at run 1' -a '(__fgss_hosts)'
-complete -c fgss -n '__fgss_at run 2' -F
+complete -c fgss -n '__fgss_at run 2; and not string match -q "*/*" -- (commandline -ct)' -a '(fgss plugins --desc -- (commandline -ct) 2>/dev/null)'
+# Typing a path (./x, scripts/x) switches to ordinary file completion.
+complete -c fgss -n '__fgss_at run 2; and string match -q "*/*" -- (commandline -ct)' -F
 complete -c fgss -n '__fgss_at completion 1' -a 'bash zsh fish'
