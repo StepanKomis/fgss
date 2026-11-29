@@ -25,6 +25,7 @@ const (
 func Execute(args []string, stdout, stderr io.Writer) int {
 	fs := cli_out.NewFlagSet("fgss", stderr)
 	showVersion := fs.Bool("version", false, "print the version")
+	verbose := fs.Bool("verbose", false, "enable verbose output")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -34,6 +35,9 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	if *showVersion {
 		fmt.Fprintln(stdout, "fgss", version.Version)
 		return exitOK
+	}
+	if *verbose {
+		// TODO: implement verbose logic
 	}
 
 	rest := fs.Args()

@@ -22,6 +22,7 @@ func Usage(w io.Writer) {
 Options:
   -h, --help   show this help
   --version    print the version
+  --verbose    enable verbose output
 `, plugin.Dir())
 }
 
