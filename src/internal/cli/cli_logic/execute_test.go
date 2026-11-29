@@ -4,11 +4,14 @@ package cli_logic
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestExecute(t *testing.T) {
+	t.Setenv("FGSS_LOG_DIR", t.TempDir())
 	cases := []struct {
 		name      string
 		args      []string
@@ -38,5 +41,52 @@ func TestExecute(t *testing.T) {
 		if !strings.Contains(errb.String(), c.stderrHas) {
 			t.Errorf("%s: stderr %q lacks %q", c.name, errb.String(), c.stderrHas)
 		}
+	}
+}
+
+func TestExecuteLogsOutputAndErrors(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FGSS_LOG_DIR", dir)
+
+	var out, errb bytes.Buffer
+	if code := Execute([]string{"frobnicate"}, &out, &errb); code != exitUsage {
+		t.Fatalf("exit %d", code)
+	}
+	all, _ := os.ReadFile(filepath.Join(dir, "all.log"))
+	errs, _ := os.ReadFile(filepath.Join(dir, "error.log"))
+	for _, want := range []string{"start", "unknown command", "Usage:", "exit"} {
+		if !strings.Contains(string(all), want) {
+			t.Errorf("all.log lacks %q:\n%s", want, all)
+		}
+	}
+	if !strings.Contains(string(errs), "unknown command") {
+		t.Errorf("error.log = %q", errs)
+	}
+}
+
+func TestVerbose(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FGSS_LOG_DIR", dir)
+
+	var out, errb bytes.Buffer
+	if code := Execute([]string{"--verbose", "version"}, &out, &errb); code != exitOK {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), "verbose enabled") {
+		t.Errorf("verbose must echo log records on stderr, got %q", errb.String())
+	}
+	if strings.Contains(errb.String(), "output") {
+		t.Errorf("output records must not be echoed: %q", errb.String())
+	}
+	all, _ := os.ReadFile(filepath.Join(dir, "all.log"))
+	if !strings.Contains(string(all), "level=DEBUG") {
+		t.Errorf("all.log lacks debug records: %s", all)
+	}
+
+	// Without the flag nothing extra reaches the terminal.
+	errb.Reset()
+	Execute([]string{"version"}, &out, &errb)
+	if errb.Len() != 0 {
+		t.Errorf("stderr = %q", errb.String())
 	}
 }

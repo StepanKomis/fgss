@@ -8,6 +8,7 @@ PREFIX     ?= /usr
 BINDIR     ?= $(PREFIX)/bin
 SYSCONFDIR ?= /etc
 SCRIPTDIR  ?= $(SYSCONFDIR)/fgss/scripts
+LOGDIR     ?= /var/log/fgss
 
 GOFLAGS    ?= -trimpath -buildvcs=false
 LDFLAGS    ?= -s -w -X github.com/StepanKomis/fgss/src/internal/version.Version=$(VERSION)
@@ -23,3 +24,4 @@ install: ## Build and install binary + scripts (honours DESTDIR, PREFIX)
 	install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/$(BIN)
 	install -d $(DESTDIR)$(SCRIPTDIR)
 	install -m755 scripts/* $(DESTDIR)$(SCRIPTDIR)/
+	install -d -m1777 $(DESTDIR)$(LOGDIR)

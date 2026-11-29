@@ -7,13 +7,17 @@ package remote
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
 )
 
 // Job describes one file to run on one host.
@@ -29,20 +33,60 @@ type Runner struct {
 	Stdin    io.Reader
 	Stdout   io.Writer
 	Stderr   io.Writer
+	Log      *slog.Logger // nil discards
 }
 
-// New returns a Runner wired to the process's standard streams, so ssh
-// prompts (passphrase, host key confirmation) and remote output are visible.
-func New() *Runner {
-	return &Runner{SCP: "scp", SSH: "ssh", Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
+func (r *Runner) log() *slog.Logger {
+	if r.Log == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return r.Log
 }
 
-func (r *Runner) run(name string, args ...string) error {
+// New returns a Runner that reads from the process's stdin and writes remote
+// output to stdout and stderr, so ssh prompts (passphrase, host key
+// confirmation) and remote output are visible.
+func New(stdout, stderr io.Writer, log *slog.Logger) *Runner {
+	return &Runner{SCP: "scp", SSH: "ssh", Stdin: os.Stdin, Stdout: stdout, Stderr: stderr, Log: log}
+}
+
+// run executes name, sending its stderr to stderr (nil keeps it out of the
+// terminal) and also to the log.
+func (r *Runner) run(stderr io.Writer, name string, args ...string) error {
+	out := logging.NewLineWriter(r.log(), slog.LevelInfo, "tool", name, "stream", "stdout")
+	errw := logging.NewLineWriter(r.log(), slog.LevelInfo, "tool", name, "stream", "stderr")
+	defer out.Flush()
+	defer errw.Flush()
+
 	cmd := exec.Command(name, args...)
 	cmd.Stdin = r.Stdin
-	cmd.Stdout = r.Stdout
-	cmd.Stderr = r.Stderr
-	return cmd.Run()
+	cmd.Stdout = io.MultiWriter(r.Stdout, out)
+	if stderr == nil {
+		stderr = io.Discard
+		errw.Msg = "hidden output" // not on the terminal, so verbose shows it
+	}
+	cmd.Stderr = io.MultiWriter(stderr, errw)
+	r.log().Info("exec", "tool", name, "args", args)
+	err := cmd.Run()
+	if err != nil {
+		r.log().Error("exec failed", "tool", name, "exit", exitCode(err), "err", err)
+	} else {
+		r.log().Info("exec done", "tool", name)
+	}
+	return err
+}
+
+// sshConnFailed is the exit status ssh and scp use for their own failures
+// (cannot connect, connection dropped, auth failed), as opposed to the status
+// of the remote command.
+const sshConnFailed = 255
+
+func exitCode(err error) int {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return ee.ExitCode()
+	}
+	return -1
 }
 
 // shellQuote wraps s in single quotes for a POSIX shell. ssh joins its
@@ -68,14 +112,22 @@ func remotePath(file string) (string, error) {
 // Run copies j.File to the remote host, executes it with j.Args, then
 // removes it.
 func (r *Runner) Run(j Job) error {
+	r.log().Info("run", "target", j.Target, "file", j.File, "args", j.Args)
 	remote, err := remotePath(j.File)
 	if err != nil {
+		r.log().Error("remote path", "err", err)
 		return err
 	}
 
-	// 1. Upload
-	if err := r.run(r.SCP, "-q", j.File, j.Target+":"+remote); err != nil {
-		return fmt.Errorf("scp: %w", err)
+	r.log().Debug("remote path", "path", remote)
+
+	// 1. Upload. scp's own diagnostics are discarded; the user gets a
+	// short message instead.
+	if err := r.run(nil, r.SCP, j.File, j.Target+":"+remote); err != nil {
+		if exitCode(err) == sshConnFailed {
+			return r.fail("could not connect to the server")
+		}
+		return r.fail("upload failed")
 	}
 
 	// 2. Execute, then clean up
@@ -85,8 +137,25 @@ func (r *Runner) Run(j Job) error {
 		cmd += " " + shellQuote(a)
 	}
 	remoteCmd := fmt.Sprintf("chmod +x %s && %s; rc=$?; rm -f %s; exit $rc", p, cmd, p)
-	if err := r.run(r.SSH, j.Target, remoteCmd); err != nil {
-		return fmt.Errorf("ssh: %w", err)
+	r.log().Debug("remote command", "cmd", remoteCmd)
+	// -q silences ssh's own messages; stderr is still passed through because
+	// it carries the script's own error output.
+	if err := r.run(r.Stderr, r.SSH, "-q", j.Target, remoteCmd); err != nil {
+		switch code := exitCode(err); code {
+		case sshConnFailed:
+			return r.fail("connection to the server was lost during script execution")
+		case -1:
+			return r.fail("script execution failed")
+		default:
+			return r.fail(fmt.Sprintf("script exited with status %d", code))
+		}
 	}
+	r.log().Info("run done", "target", j.Target)
 	return nil
+}
+
+// fail logs the user-facing message and returns it as an error.
+func (r *Runner) fail(msg string) error {
+	r.log().Error(msg)
+	return errors.New(msg)
 }
