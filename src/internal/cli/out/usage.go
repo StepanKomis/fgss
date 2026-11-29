@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
+	"github.com/StepanKomis/fgss/src/internal/config"
 	"github.com/StepanKomis/fgss/src/internal/plugin"
 )
 
@@ -16,6 +17,7 @@ func Usage(w io.Writer) {
   fgss [options] run [run-options] <host> <script|path> [script-args...]
   fgss hosts [query...]
   fgss plugins
+  fgss config [--example]
   fgss completion <bash|zsh|fish>
   fgss version
 
@@ -26,11 +28,19 @@ func Usage(w io.Writer) {
 
 Logs (all.log, error.log) are written per user to %s.
 
+Config (behaviour only; paths are fixed), later overrides earlier:
+  %s
+  %s
+  Options: verbose, log_level, ssh_options, scp_options, remote_tmp_dir,
+           keep_remote_file, host_matching
+  "fgss config" shows the settings in effect, "fgss config --example" prints
+  the documented example file.
+
 Options:
   -h, --help   show this help
   --version    print the version
   --verbose    enable verbose output
-`, plugin.Dir(), logDir())
+`, plugin.Dir(), logDir(), config.SystemPath, userConfig())
 }
 
 // NewFlagSet returns a FlagSet that stops at the first non-flag argument and
@@ -50,4 +60,12 @@ func logDir() string {
 		return "/var/log/fgss/<user>"
 	}
 	return d
+}
+
+// userConfig is the per-user config file, with a placeholder if unknown.
+func userConfig() string {
+	if p := config.UserPath(); p != "" {
+		return p
+	}
+	return "~/.config/fgss/fgss.conf"
 }

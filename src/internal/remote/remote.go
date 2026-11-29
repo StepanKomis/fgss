@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
+	"github.com/StepanKomis/fgss/src/internal/config"
 )
 
 // Job describes one file to run on one host.
@@ -34,6 +35,10 @@ type Runner struct {
 	Stdout   io.Writer
 	Stderr   io.Writer
 	Log      *slog.Logger // nil discards
+
+	SSHOpts, SCPOpts []string // extra arguments for ssh / scp, in front of the host
+	TmpDir           string   // remote upload directory; empty means /tmp
+	Keep             bool     // leave the uploaded file on the host
 }
 
 func (r *Runner) log() *slog.Logger {
@@ -48,6 +53,13 @@ func (r *Runner) log() *slog.Logger {
 // confirmation) and remote output are visible.
 func New(stdout, stderr io.Writer, log *slog.Logger) *Runner {
 	return &Runner{SCP: "scp", SSH: "ssh", Stdin: os.Stdin, Stdout: stdout, Stderr: stderr, Log: log}
+}
+
+// WithConfig applies the remote-related settings of cfg and returns r.
+func (r *Runner) WithConfig(cfg config.Config) *Runner {
+	r.SSHOpts, r.SCPOpts = cfg.SSHOptions, cfg.SCPOptions
+	r.TmpDir, r.Keep = cfg.RemoteTmpDir, cfg.KeepRemoteFile
+	return r
 }
 
 // run executes name, sending its stderr to stderr (nil keeps it out of the
@@ -100,20 +112,23 @@ var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 // remotePath returns an unpredictable path for the uploaded file, so another
 // user on the host cannot pre-create it (or a symlink) at a known location.
-func remotePath(file string) (string, error) {
+func remotePath(dir, file string) (string, error) {
+	if dir == "" {
+		dir = "/tmp"
+	}
 	var b [6]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err
 	}
 	name := unsafeName.ReplaceAllString(filepath.Base(file), "_")
-	return "/tmp/fgss-" + hex.EncodeToString(b[:]) + "-" + name, nil
+	return strings.TrimRight(dir, "/") + "/fgss-" + hex.EncodeToString(b[:]) + "-" + name, nil
 }
 
 // Run copies j.File to the remote host, executes it with j.Args, then
 // removes it.
 func (r *Runner) Run(j Job) error {
 	r.log().Info("run", "target", j.Target, "file", j.File, "args", j.Args)
-	remote, err := remotePath(j.File)
+	remote, err := remotePath(r.TmpDir, j.File)
 	if err != nil {
 		r.log().Error("remote path", "err", err)
 		return err
@@ -123,7 +138,7 @@ func (r *Runner) Run(j Job) error {
 
 	// 1. Upload. scp's own diagnostics are discarded; the user gets a
 	// short message instead.
-	if err := r.run(nil, r.SCP, j.File, j.Target+":"+remote); err != nil {
+	if err := r.run(nil, r.SCP, r.scpArgs(j.File, j.Target+":"+remote)...); err != nil {
 		if exitCode(err) == sshConnFailed {
 			return r.fail("could not connect to the server")
 		}
@@ -137,10 +152,14 @@ func (r *Runner) Run(j Job) error {
 		cmd += " " + shellQuote(a)
 	}
 	remoteCmd := fmt.Sprintf("chmod +x %s && %s; rc=$?; rm -f %s; exit $rc", p, cmd, p)
+	if r.Keep {
+		r.log().Info("keeping remote file", "path", remote)
+		remoteCmd = fmt.Sprintf("chmod +x %s && %s", p, cmd)
+	}
 	r.log().Debug("remote command", "cmd", remoteCmd)
 	// -q silences ssh's own messages; stderr is still passed through because
 	// it carries the script's own error output.
-	if err := r.run(r.Stderr, r.SSH, "-q", j.Target, remoteCmd); err != nil {
+	if err := r.run(r.Stderr, r.SSH, r.sshArgs(j.Target, remoteCmd)...); err != nil {
 		switch code := exitCode(err); code {
 		case sshConnFailed:
 			return r.fail("connection to the server was lost during script execution")
@@ -152,6 +171,16 @@ func (r *Runner) Run(j Job) error {
 	}
 	r.log().Info("run done", "target", j.Target)
 	return nil
+}
+
+// scpArgs puts the configured options in front of the file arguments.
+func (r *Runner) scpArgs(args ...string) []string {
+	return append(append([]string{}, r.SCPOpts...), args...)
+}
+
+// sshArgs builds the ssh arguments: configured options, -q, host, command.
+func (r *Runner) sshArgs(target, cmd string) []string {
+	return append(append(append([]string{}, r.SSHOpts...), "-q"), target, cmd)
 }
 
 // fail logs the user-facing message and returns it as an error.

@@ -11,6 +11,7 @@ import (
 
 	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
 	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
+	"github.com/StepanKomis/fgss/src/internal/config"
 	"github.com/StepanKomis/fgss/src/internal/plugin"
 	"github.com/StepanKomis/fgss/src/internal/remote"
 	"github.com/StepanKomis/fgss/src/internal/version"
@@ -27,9 +28,16 @@ const (
 func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	// Verbose raises the log level to debug and echoes log records on the
 	// terminal. Until the flag is parsed both stay off.
+	loaded := config.Load()
+	cfg := loaded.Config
 	fileLevel := new(slog.LevelVar)
+	fileLevel.Set(cfg.LogLevel)
 	termLevel := new(slog.LevelVar)
 	termLevel.Set(slog.LevelError + 1000)
+	if cfg.Verbose {
+		fileLevel.Set(slog.LevelDebug)
+		termLevel.Set(slog.LevelDebug)
+	}
 	log, closeLog := openLog(stderr, fileLevel, logging.NewTerminalHandler(stderr, termLevel))
 	defer closeLog()
 
@@ -42,6 +50,11 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	stderr = io.MultiWriter(stderr, errLog)
 
 	log.Info("start", "version", version.Version, "args", args)
+	log.Debug("config", "files", loaded.Files, "settings", cfg)
+	for _, w := range loaded.Warnings {
+		log.Warn("config", "err", w)
+		fmt.Fprintln(stderr, "fgss: warning: config:", w)
+	}
 	defer func() { log.Info("exit", "code", code) }()
 
 	fs := cli_out.NewFlagSet("fgss", stderr)
@@ -77,11 +90,13 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	case "help":
 		cli_out.Usage(stdout)
 	case "run":
-		return runCmd(rest[1:], stdout, stderr, log)
+		return runCmd(rest[1:], cfg, stdout, stderr, log)
 	case "hosts":
 		return hostsCmd(rest[1:], stdout, stderr, log)
 	case "plugins":
 		return pluginsCmd(rest[1:], stdout, stderr, log)
+	case "config":
+		return configCmd(rest[1:], loaded, stdout, stderr, log)
 	case "completion":
 		return completionCmd(rest[1:], stdout, stderr, log)
 	default:
@@ -94,7 +109,7 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 }
 
 // runCmd handles `fgss run ...`: parse, resolve the script, run it remotely.
-func runCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
+func runCmd(args []string, cfg config.Config, stdout, stderr io.Writer, log *slog.Logger) int {
 	job, err := Parse(args, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -105,13 +120,13 @@ func runCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 		cli_out.Usage(stderr)
 		return exitUsage
 	}
-	if !resolveHost(&job, stderr, log) {
+	if !resolveHost(&job, cfg, stderr, log) {
 		return exitUsage
 	}
 	resolved := plugin.Resolve(job.File)
 	log.Info("resolved script", "arg", job.File, "path", resolved)
 	job.File = resolved
-	if err := remote.New(stdout, stderr, log).Run(job); err != nil {
+	if err := remote.New(stdout, stderr, log).WithConfig(cfg).Run(job); err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return exitError
 	}

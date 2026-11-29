@@ -13,7 +13,7 @@ _fgss() {
         if [[ $PREFIX == -* ]]; then
             compadd -- -h --help --version --verbose
         else
-            compadd -- run hosts plugins version help completion
+            compadd -- run hosts plugins config version help completion
         fi
         return
     fi
@@ -50,6 +50,9 @@ _fgss() {
         else
             _files
         fi
+        ;;
+    config)
+        ((pos == 0)) && compadd -- --example
         ;;
     completion)
         ((pos == 0)) && compadd -- bash zsh fish

@@ -8,7 +8,7 @@ url='https://github.com/StepanKomis/fgss'
 license=('Apache-2.0')
 depends=('openssh' 'glibc')
 makedepends=('go')
-backup=('etc/fgss/scripts/health.sh')
+backup=('etc/fgss/fgss.conf' 'etc/fgss/scripts/health.sh')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP') # run `updpkgsums` once the tag exists
 

@@ -143,3 +143,24 @@ func TestRunHidesToolErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestRunConfigOptions(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	r := newRunner(stub(t, dir, "scp", log, "0"), stub(t, dir, "ssh", log, "0"))
+	r.SSHOpts = []string{"-o", "ConnectTimeout=3"}
+	r.SCPOpts = []string{"-o", "ConnectTimeout=4"}
+	r.TmpDir = "/var/tmp"
+	r.Keep = true
+
+	if err := r.Run(Job{Target: "host", File: "x.sh"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := readLog(t, log)
+	if !regexp.MustCompile(`^scp -o ConnectTimeout=4 x\.sh host:/var/tmp/fgss-[0-9a-f]{12}-x\.sh$`).MatchString(lines[0]) {
+		t.Errorf("scp call = %q", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "ssh -o ConnectTimeout=3 -q host chmod +x ") || strings.Contains(lines[1], "rm -f") {
+		t.Errorf("ssh call = %q", lines[1])
+	}
+}

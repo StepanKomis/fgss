@@ -11,7 +11,7 @@ _fgss() {
         if [[ $cur == -* ]]; then
             COMPREPLY=($(compgen -W "-h --help --version --verbose" -- "$cur"))
         else
-            COMPREPLY=($(compgen -W "run hosts plugins version help completion" -- "$cur"))
+            COMPREPLY=($(compgen -W "run hosts plugins config version help completion" -- "$cur"))
         fi
         return
     fi
@@ -39,6 +39,9 @@ _fgss() {
         ;;
     hosts)
         COMPREPLY=()
+        ;;
+    config)
+        COMPREPLY=($(compgen -W "--example" -- "$cur"))
         ;;
     completion)
         ((pos == 0)) && COMPREPLY=($(compgen -W "bash zsh fish" -- "$cur"))

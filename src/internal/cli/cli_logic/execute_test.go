@@ -90,3 +90,33 @@ func TestVerbose(t *testing.T) {
 		t.Errorf("stderr = %q", errb.String())
 	}
 }
+
+func TestConfigCommand(t *testing.T) {
+	t.Setenv("FGSS_LOG_DIR", t.TempDir())
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	if err := os.MkdirAll(filepath.Join(xdg, "fgss"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	conf := filepath.Join(xdg, "fgss", "fgss.conf")
+	if err := os.WriteFile(conf, []byte("keep_remote_file = true\nbogus = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errb bytes.Buffer
+	if code := Execute([]string{"config"}, &out, &errb); code != exitOK {
+		t.Fatalf("exit %d, stderr %q", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "keep_remote_file = true") || !strings.Contains(out.String(), conf) {
+		t.Errorf("stdout = %q", out.String())
+	}
+	if !strings.Contains(errb.String(), "warning: config:") || !strings.Contains(errb.String(), "bogus") {
+		t.Errorf("stderr = %q", errb.String())
+	}
+
+	out.Reset()
+	errb.Reset()
+	if code := Execute([]string{"config", "--example"}, &out, &errb); code != exitOK || !strings.Contains(out.String(), "#host_matching = true") {
+		t.Errorf("--example: exit %d, stdout %q", code, out.String())
+	}
+}

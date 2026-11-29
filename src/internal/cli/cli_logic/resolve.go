@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"text/tabwriter"
 
+	"github.com/StepanKomis/fgss/src/internal/config"
 	"github.com/StepanKomis/fgss/src/internal/inventory"
 	"github.com/StepanKomis/fgss/src/internal/remote"
 )
@@ -17,7 +18,10 @@ import (
 // expanded (and announced on stderr, so a typo never silently picks a host);
 // an ambiguous part is an error listing the candidates. It returns false when
 // run must not continue.
-func resolveHost(job *remote.Job, stderr io.Writer, log *slog.Logger) bool {
+func resolveHost(job *remote.Job, cfg config.Config, stderr io.Writer, log *slog.Logger) bool {
+	if !cfg.HostMatching {
+		return true
+	}
 	all, err := inventory.Load()
 	if err != nil {
 		// Not fatal: ssh itself may still read the config.

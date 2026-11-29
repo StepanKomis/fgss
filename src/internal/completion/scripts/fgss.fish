@@ -18,7 +18,7 @@ function __fgss_hosts
 end
 
 complete -c fgss -f
-complete -c fgss -n 'test (count (__fgss_args)) -eq 0' -a 'run hosts plugins version help completion'
+complete -c fgss -n 'test (count (__fgss_args)) -eq 0' -a 'run hosts plugins config version help completion'
 complete -c fgss -s h -l help -d 'show help'
 complete -c fgss -l version -d 'print the version'
 complete -c fgss -l verbose -d 'verbose output'
@@ -27,3 +27,4 @@ complete -c fgss -n '__fgss_at run 2; and not string match -q "*/*" -- (commandl
 # Typing a path (./x, scripts/x) switches to ordinary file completion.
 complete -c fgss -n '__fgss_at run 2; and string match -q "*/*" -- (commandline -ct)' -F
 complete -c fgss -n '__fgss_at completion 1' -a 'bash zsh fish'
+complete -c fgss -n '__fgss_at config 1' -l example -d 'print the documented example config'
