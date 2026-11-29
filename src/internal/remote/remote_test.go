@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -30,21 +31,86 @@ func TestRunUploadsThenExecutes(t *testing.T) {
 	log := filepath.Join(dir, "log")
 	r := newRunner(stub(t, dir, "scp", log, "0"), stub(t, dir, "ssh", log, "0"))
 
-	if err := r.Run("alice@host", "/etc/fgss/scripts/health.sh"); err != nil {
+	if err := r.Run(Job{Target: "alice@host", File: "/etc/fgss/scripts/health.sh"}); err != nil {
 		t.Fatal(err)
 	}
 
-	b, _ := os.ReadFile(log)
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	lines := readLog(t, log)
 	if len(lines) != 2 {
 		t.Fatalf("want scp then ssh, got %q", lines)
 	}
-	if want := "scp -q /etc/fgss/scripts/health.sh alice@host:/tmp/health.sh"; lines[0] != want {
-		t.Errorf("scp call = %q, want %q", lines[0], want)
+	scpRe := regexp.MustCompile(`^scp -q /etc/fgss/scripts/health\.sh alice@host:(/tmp/fgss-[0-9a-f]{12}-health\.sh)$`)
+	m := scpRe.FindStringSubmatch(lines[0])
+	if m == nil {
+		t.Fatalf("scp call = %q", lines[0])
 	}
-	if !strings.HasPrefix(lines[1], "ssh alice@host chmod +x /tmp/health.sh") {
-		t.Errorf("ssh call = %q", lines[1])
+	want := "ssh alice@host chmod +x '" + m[1] + "' && '" + m[1] + "'; rc=$?; rm -f '" + m[1] + "'; exit $rc"
+	if lines[1] != want {
+		t.Errorf("ssh call = %q, want %q", lines[1], want)
 	}
+}
+
+func TestRunQuotesScriptArgs(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	r := newRunner(stub(t, dir, "scp", log, "0"), stub(t, dir, "ssh", log, "0"))
+
+	args := []string{"a b", "it's", "$(id)", ";", "--flag=x y", ""}
+	if err := r.Run(Job{Target: "host", File: "x.sh", Args: args}); err != nil {
+		t.Fatal(err)
+	}
+
+	ssh := readLog(t, log)[1]
+	want := ` 'a b' 'it'\''s' '$(id)' ';' '--flag=x y' ''; rc=$?`
+	if !strings.Contains(ssh, want) {
+		t.Errorf("ssh call = %q, want it to contain %q", ssh, want)
+	}
+}
+
+func TestRunUsesUniqueRemotePath(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	r := newRunner(stub(t, dir, "scp", log, "0"), stub(t, dir, "ssh", log, "0"))
+
+	for i := 0; i < 2; i++ {
+		if err := r.Run(Job{Target: "host", File: "my script;x.sh"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lines := readLog(t, log)
+	if lines[0] == lines[2] {
+		t.Errorf("two runs reused the same remote path: %q", lines[0])
+	}
+	if !strings.HasSuffix(lines[0], "-my_script_x.sh") {
+		t.Errorf("unsafe characters must be replaced in the remote name: %q", lines[0])
+	}
+}
+
+func TestShellQuote(t *testing.T) {
+	cases := map[string]string{
+		"plain":  `'plain'`,
+		"a b":    `'a b'`,
+		"it's":   `'it'\''s'`,
+		"$(id)":  `'$(id)'`,
+		"a;b":    `'a;b'`,
+		"":       `''`,
+		"`x`":    "'`x`'",
+		"a\\b\n": "'a\\b\n'",
+	}
+	for in, want := range cases {
+		if got := shellQuote(in); got != want {
+			t.Errorf("shellQuote(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func readLog(t *testing.T, path string) []string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(b)), "\n")
 }
 
 func TestRunStopsWhenUploadFails(t *testing.T) {
@@ -52,7 +118,7 @@ func TestRunStopsWhenUploadFails(t *testing.T) {
 	log := filepath.Join(dir, "log")
 	r := newRunner(stub(t, dir, "scp", log, "1"), stub(t, dir, "ssh", log, "0"))
 
-	err := r.Run("host", "x.sh")
+	err := r.Run(Job{Target: "host", File: "x.sh"})
 	if err == nil || !strings.HasPrefix(err.Error(), "scp:") {
 		t.Fatalf("want scp error, got %v", err)
 	}

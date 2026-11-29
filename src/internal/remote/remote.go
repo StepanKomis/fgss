@@ -5,12 +5,23 @@
 package remote
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 )
+
+// Job describes one file to run on one host.
+type Job struct {
+	Target string   // "user@host" or an alias from ~/.ssh/config
+	File   string   // local script or binary to upload
+	Args   []string // arguments for the script, passed through verbatim
+}
 
 // Runner runs files on remote hosts. The zero value is not usable; use New.
 type Runner struct {
@@ -34,19 +45,47 @@ func (r *Runner) run(name string, args ...string) error {
 	return cmd.Run()
 }
 
-// Run copies localFile to the remote host and executes it, then removes it.
-// target is "user@host" or an alias from ~/.ssh/config.
-func (r *Runner) Run(target, localFile string) error {
-	remotePath := "/tmp/" + filepath.Base(localFile)
+// shellQuote wraps s in single quotes for a POSIX shell. ssh joins its
+// arguments and the remote shell parses them again, so anything that reaches
+// the remote command line has to be quoted.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
+
+// remotePath returns an unpredictable path for the uploaded file, so another
+// user on the host cannot pre-create it (or a symlink) at a known location.
+func remotePath(file string) (string, error) {
+	var b [6]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	name := unsafeName.ReplaceAllString(filepath.Base(file), "_")
+	return "/tmp/fgss-" + hex.EncodeToString(b[:]) + "-" + name, nil
+}
+
+// Run copies j.File to the remote host, executes it with j.Args, then
+// removes it.
+func (r *Runner) Run(j Job) error {
+	remote, err := remotePath(j.File)
+	if err != nil {
+		return err
+	}
 
 	// 1. Upload
-	if err := r.run(r.SCP, "-q", localFile, target+":"+remotePath); err != nil {
+	if err := r.run(r.SCP, "-q", j.File, j.Target+":"+remote); err != nil {
 		return fmt.Errorf("scp: %w", err)
 	}
 
 	// 2. Execute, then clean up
-	remoteCmd := fmt.Sprintf("chmod +x %[1]s && %[1]s; rc=$?; rm -f %[1]s; exit $rc", remotePath)
-	if err := r.run(r.SSH, target, remoteCmd); err != nil {
+	p := shellQuote(remote)
+	cmd := p
+	for _, a := range j.Args {
+		cmd += " " + shellQuote(a)
+	}
+	remoteCmd := fmt.Sprintf("chmod +x %s && %s; rc=$?; rm -f %s; exit $rc", p, cmd, p)
+	if err := r.run(r.SSH, j.Target, remoteCmd); err != nil {
 		return fmt.Errorf("ssh: %w", err)
 	}
 	return nil
