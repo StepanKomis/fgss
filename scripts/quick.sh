@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # quick.sh: one-line health summary. Exit 1 if any threshold is exceeded.
 # Usage: quick [disk%=85] [mem%=90] [load-per-core=1.5]
 set -u
