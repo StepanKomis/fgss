@@ -12,6 +12,7 @@ there, and clean up afterwards. It uses the system `ssh` and `scp`, so your
 fgss [options] run [run-options] <host> <script|path> [script-args...]
 fgss hosts [--names|--desc] [query...]
 fgss plugins [--desc] [query...]
+fgss config [--example]
 fgss completion <bash|zsh|fish>
 fgss version
 ```
@@ -70,13 +71,47 @@ Search is a case-insensitive substring match on the alias, `HostName` and
 
 `run` also accepts a part of a name: if it matches exactly one host, that
 host is used (and announced on stderr, so a typo never silently picks
-another one). If several match they are listed and nothing runs. An exact
+another one). If several match they are listed and nothing runs. Set
+`host_matching = false` in the config to turn this off. An exact
 alias or `user@host` is never rewritten, and a name with no match goes to
 `ssh` unchanged.
 
 ```sh
 fgss run stag health     # -> fgss: using host web-staging
 fgss run prod health     # -> fgss: "prod" matches several hosts: ...
+```
+
+## Configuration
+
+fgss reads an optional config file. It only changes **behaviour**: all paths
+are fixed and cannot be configured (plugins in `/etc/fgss/scripts`, logs in
+`/var/log/fgss/<user>/`, hosts from `~/.ssh/config`). Files, later ones
+override earlier ones:
+
+1. built-in defaults
+2. `/etc/fgss/fgss.conf` (system-wide; installed by `make install` as a
+   documented example, every option commented out at its default)
+3. `~/.config/fgss/fgss.conf` (per user, `$XDG_CONFIG_HOME` is honoured)
+4. command-line options
+
+Syntax: `key = value`, one per line; `#` starts a comment (at the start of a
+line or after a space); quotes around a value are optional; booleans are
+`true/false`, `yes/no`, `on/off`, `1/0`. A missing file is fine, and a line
+fgss cannot understand is reported as a warning and skipped.
+
+| Option             | Default | Description |
+| ------------------ | ------- | ----------- |
+| `verbose`          | `false` | Same as `--verbose` (the flag can only turn it on). |
+| `log_level`        | `info`  | Level written to `all.log`: `debug`, `info`, `warn`, `error`. |
+| `ssh_options`      | empty   | Extra `ssh` arguments, whitespace-separated, e.g. `-o ConnectTimeout=10`. No shell, so no quoting. |
+| `scp_options`      | empty   | Extra `scp` arguments (the upload). Same rules. |
+| `remote_tmp_dir`   | `/tmp`  | Remote upload directory (absolute; letters, digits and `/ . _ -`). Use it when `/tmp` is `noexec`. |
+| `keep_remote_file` | `false` | Do not remove the uploaded file afterwards (debugging). |
+| `host_matching`    | `true`  | Let `run` expand a part of a host name; `false` uses the host exactly as typed. |
+
+```sh
+fgss config              # settings in effect and the files they came from
+fgss config --example    # print the documented example file
 ```
 
 ## Tab completion
@@ -122,8 +157,9 @@ short. Per-user logs are written to `/var/log/fgss/<user>/`:
 - `all.log` – everything
 - `error.log` – errors only
 
-`--verbose` also enables debug-level records and echoes them to the
-terminal. If the log directory is unusable, fgss warns once and carries on
+`--verbose` (or `verbose = true` in the [config](#configuration)) also
+enables debug-level records and echoes them to the terminal; `log_level`
+sets the level written to `all.log`. If the log directory is unusable, fgss warns once and carries on
 without logging.
 
 ## Building and installing
@@ -132,7 +168,7 @@ Requires Go and an OpenSSH client.
 
 ```sh
 make run ARGS="version"      # build and run using ./scripts as the plugin dir
-sudo make install            # binary, plugins, shell completions and log dir
+sudo make install            # binary, plugins, example config, completions, log dir
 ```
 
 `make install` honours `DESTDIR`, `PREFIX` (default `/usr`), `SYSCONFDIR`
@@ -153,6 +189,7 @@ src/cmd/fgss/                 entry point
 src/internal/cli/cli_logic/   argument parsing and command dispatch
 src/internal/cli/out/         usage text, logging
 src/internal/inventory/       ~/.ssh/config parsing, host search
+src/internal/config/          config file parsing + documented example (fgss.conf)
 src/internal/completion/      bash/zsh/fish completion scripts (embedded)
 src/internal/plugin/          plugin directory lookup
 src/internal/remote/          scp/ssh upload and execution
