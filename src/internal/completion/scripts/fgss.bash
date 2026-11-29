@@ -1,0 +1,38 @@
+# fgss bash completion: eval "$(fgss completion bash)"
+_fgss() {
+    local cur=${COMP_WORDS[COMP_CWORD]} i w cmd= pos=0
+    for ((i = 1; i < COMP_CWORD; i++)); do
+        w=${COMP_WORDS[i]}
+        [[ $w == -* ]] && continue
+        if [[ -z $cmd ]]; then cmd=$w; else ((pos++)); fi
+    done
+
+    if [[ -z $cmd ]]; then
+        if [[ $cur == -* ]]; then
+            COMPREPLY=($(compgen -W "-h --help --version --verbose" -- "$cur"))
+        else
+            COMPREPLY=($(compgen -W "run hosts version help completion" -- "$cur"))
+        fi
+        return
+    fi
+
+    case $cmd in
+    run)
+        if ((pos == 0)); then
+            # Substring matches, so no prefix filtering here.
+            local IFS=$'\n'
+            COMPREPLY=($(fgss hosts --names -- "$cur" 2>/dev/null))
+        else
+            compopt -o default 2>/dev/null
+            COMPREPLY=()
+        fi
+        ;;
+    hosts)
+        COMPREPLY=()
+        ;;
+    completion)
+        ((pos == 0)) && COMPREPLY=($(compgen -W "bash zsh fish" -- "$cur"))
+        ;;
+    esac
+}
+complete -F _fgss fgss

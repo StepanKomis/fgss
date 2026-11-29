@@ -1,0 +1,42 @@
+#compdef fgss
+# fgss zsh completion: put this file in $fpath as _fgss, or
+#   source <(fgss completion zsh)
+_fgss() {
+    local i w cmd= pos=0
+    for ((i = 2; i < CURRENT; i++)); do
+        w=${words[i]}
+        [[ $w == -* ]] && continue
+        if [[ -z $cmd ]]; then cmd=$w; else ((pos++)); fi
+    done
+
+    if [[ -z $cmd ]]; then
+        if [[ $PREFIX == -* ]]; then
+            compadd -- -h --help --version --verbose
+        else
+            compadd -- run hosts version help completion
+        fi
+        return
+    fi
+
+    case $cmd in
+    run)
+        if ((pos == 0)); then
+            local -a hosts
+            hosts=(${(f)"$(fgss hosts --names -- "$PREFIX" 2>/dev/null)"})
+            # -U: the candidates are already filtered (by substring);
+            # do not let zsh drop those that are not prefix matches.
+            compadd -U -a hosts
+        else
+            _files
+        fi
+        ;;
+    completion)
+        ((pos == 0)) && compadd -- bash zsh fish
+        ;;
+    esac
+}
+if [[ $funcstack[1] == _fgss ]]; then
+    _fgss "$@"
+else
+    compdef _fgss fgss
+fi
