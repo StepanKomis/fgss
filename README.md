@@ -10,10 +10,14 @@ there, and clean up afterwards. It uses the system `ssh` and `scp`, so your
 
 ```
 fgss [options] run [run-options] <host> <script|path> [script-args...]
+fgss hosts [--names|--desc] [query...]
+fgss plugins [--desc] [query...]
+fgss completion <bash|zsh|fish>
 fgss version
 ```
 
-- `<host>` – `user@host` or an alias from `~/.ssh/config`.
+- `<host>` – `user@host`, an alias from `~/.ssh/config`, or a part of one
+  alias (see [Inventory](#inventory)).
 - `<script>` – a path, or a plugin name resolved in the plugin directory as
   `<name>` or `<name>.sh`.
 - `script-args` – passed to the script unchanged, flags included, and safely
@@ -49,6 +53,52 @@ The script's stdout/stderr are passed through, and its exit status is
 reported (`script exited with status N`). Connection problems are reported
 separately.
 
+## Inventory
+
+The host inventory is your `~/.ssh/config` (`FGSS_SSH_CONFIG` overrides the
+path). Every concrete `Host` entry is a host; wildcard (`*`, `?`) and negated
+(`!`) patterns are skipped, and `Include` files are followed. `HostName` and
+`User` are shown next to the alias.
+
+```sh
+fgss hosts              # list all hosts
+fgss hosts prod web     # hosts matching every term
+```
+
+Search is a case-insensitive substring match on the alias, `HostName` and
+`User`; exact and prefix matches on the alias come first.
+
+`run` also accepts a part of a name: if it matches exactly one host, that
+host is used (and announced on stderr, so a typo never silently picks
+another one). If several match they are listed and nothing runs. An exact
+alias or `user@host` is never rewritten, and a name with no match goes to
+`ssh` unchanged.
+
+```sh
+fgss run stag health     # -> fgss: using host web-staging
+fgss run prod health     # -> fgss: "prod" matches several hosts: ...
+```
+
+## Tab completion
+
+```sh
+fgss completion fish | source          # this session (bash: eval "$(...)")
+sudo make install                      # or install it for every shell
+```
+
+`make install` puts the scripts where the shells load them on their own
+(`bash-completion/completions`, `zsh/site-functions`,
+`fish/vendor_completions.d`); `install.sh` in fgss-scripts installs the fish
+one for a single user.
+
+- `fgss run <part><Tab>` completes **hosts** by substring and shows
+  `user@address` next to each one, so `fgss run ait<Tab>` finds
+  `ait-backup-win`. fish and zsh show a menu; bash lists them (set
+  `show-all-if-ambiguous on` in `~/.inputrc` for the first Tab).
+- The next word completes **plugins** and runnable files (executable or
+  `*.sh`) in the current directory. Typing a path (`./x`, `scripts/x`)
+  switches to ordinary file completion.
+
 ## Plugins
 
 Plugins are scripts or binaries stored in the plugin directory, runnable by
@@ -57,6 +107,7 @@ name. Resolution order: an existing file at the given path, then
 
 - Default directory: `/etc/fgss/scripts`
 - Override with `FGSS_SCRIPTS_DIR` (handy for development).
+- `fgss plugins` lists the installed ones.
 
 Bundled plugins ([scripts/](scripts/)):
 
@@ -81,7 +132,7 @@ Requires Go and an OpenSSH client.
 
 ```sh
 make run ARGS="version"      # build and run using ./scripts as the plugin dir
-sudo make install            # binary, plugins and log dir
+sudo make install            # binary, plugins, shell completions and log dir
 ```
 
 `make install` honours `DESTDIR`, `PREFIX` (default `/usr`), `SYSCONFDIR`
@@ -101,6 +152,8 @@ FGSS_SCRIPTS_DIR=dev-scripts ./fgss run myserver echo-args "a b" '$HOME' "it's"
 src/cmd/fgss/                 entry point
 src/internal/cli/cli_logic/   argument parsing and command dispatch
 src/internal/cli/out/         usage text, logging
+src/internal/inventory/       ~/.ssh/config parsing, host search
+src/internal/completion/      bash/zsh/fish completion scripts (embedded)
 src/internal/plugin/          plugin directory lookup
 src/internal/remote/          scp/ssh upload and execution
 src/internal/version/         version string
