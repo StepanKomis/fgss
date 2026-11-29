@@ -26,8 +26,9 @@ type Logger struct {
 
 // New opens (creating if needed) all.log and error.log in dir, in append
 // mode, and returns a Logger writing to both. level is the minimum level for
-// all.log; error.log always receives slog.LevelError and above.
-func New(dir string, level slog.Leveler) (*Logger, error) {
+// all.log; error.log always receives slog.LevelError and above. Records are
+// also sent to any extra handlers.
+func New(dir string, level slog.Leveler, extra ...slog.Handler) (*Logger, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create log dir: %w", err)
 	}
@@ -40,10 +41,11 @@ func New(dir string, level slog.Leveler) (*Logger, error) {
 		all.Close()
 		return nil, err
 	}
-	h := slog.NewMultiHandler(
+	handlers := append([]slog.Handler{
 		slog.NewTextHandler(all, &slog.HandlerOptions{Level: level}),
 		slog.NewTextHandler(errf, &slog.HandlerOptions{Level: slog.LevelError}),
-	)
+	}, extra...)
+	h := slog.NewMultiHandler(handlers...)
 	return &Logger{Logger: slog.New(h), files: []*os.File{all, errf}}, nil
 }
 
@@ -62,4 +64,26 @@ func (l *Logger) Close() error {
 		errs = append(errs, f.Close())
 	}
 	return errors.Join(errs...)
+}
+
+// Dir returns the directory the logs are written to. FGSS_LOG_DIR overrides
+// it; otherwise it is $XDG_STATE_HOME/fgss, or ~/.local/state/fgss.
+func Dir() (string, error) {
+	if d := os.Getenv("FGSS_LOG_DIR"); d != "" {
+		return d, nil
+	}
+	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
+		return filepath.Join(d, "fgss"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "state", "fgss"), nil
+}
+
+// Discard returns a logger that drops everything. It is used when the log
+// files cannot be opened, so logging never stops fgss from working.
+func Discard() *slog.Logger {
+	return slog.New(slog.DiscardHandler)
 }

@@ -39,7 +39,7 @@ func TestRunUploadsThenExecutes(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("want scp then ssh, got %q", lines)
 	}
-	scpRe := regexp.MustCompile(`^scp -q /etc/fgss/scripts/health\.sh alice@host:(/tmp/fgss-[0-9a-f]{12}-health\.sh)$`)
+	scpRe := regexp.MustCompile(`^scp /etc/fgss/scripts/health\.sh alice@host:(/tmp/fgss-[0-9a-f]{12}-health\.sh)$`)
 	m := scpRe.FindStringSubmatch(lines[0])
 	if m == nil {
 		t.Fatalf("scp call = %q", lines[0])
