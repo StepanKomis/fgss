@@ -53,5 +53,5 @@ if have checkupdates; then echo "updates: $(checkupdates 2>/dev/null | wc -l)"
 elif have apt;        then echo "updates: $(apt list --upgradable 2>/dev/null | grep -vc Listing)"
 fi
 
-section "TLS cert / time sync"
+section "Time sync"
 have timedatectl && timedatectl 2>/dev/null | grep -i "synchronized"
