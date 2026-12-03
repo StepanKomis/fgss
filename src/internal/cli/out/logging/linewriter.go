@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"regexp"
 	"sync"
 )
 
@@ -56,6 +57,9 @@ func (w *LineWriter) Flush() {
 	}
 }
 
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
 func (w *LineWriter) emit(line []byte) {
+	line = ansi.ReplaceAll(line, nil)
 	w.log.Log(context.Background(), w.level, w.Msg, append([]any{"line", string(bytes.TrimSuffix(line, []byte("\r")))}, w.attrs...)...)
 }

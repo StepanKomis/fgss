@@ -44,8 +44,8 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	errLog := logging.NewLineWriter(log, slog.LevelInfo, "stream", "stderr")
 	defer outLog.Flush()
 	defer errLog.Flush()
-	stdout = io.MultiWriter(stdout, outLog)
-	stderr = io.MultiWriter(stderr, errLog)
+	stdout = cli_out.NewTee(stdout, outLog)
+	stderr = cli_out.NewTee(stderr, errLog)
 
 	log.Info("start", "version", version.Version, "args", args)
 	log.Debug("config", "files", loaded.Files, "settings", cfg)
