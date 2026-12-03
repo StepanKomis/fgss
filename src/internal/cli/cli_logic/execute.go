@@ -13,7 +13,6 @@ import (
 	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
 	"github.com/StepanKomis/fgss/src/internal/config"
 	"github.com/StepanKomis/fgss/src/internal/plugin"
-	"github.com/StepanKomis/fgss/src/internal/remote"
 	"github.com/StepanKomis/fgss/src/internal/version"
 )
 
@@ -108,9 +107,10 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	return exitOK
 }
 
-// runCmd handles `fgss run ...`: parse, resolve the script, run it remotely.
+// runCmd handles `fgss run ...`: parse, resolve hosts and script, run it on
+// every host.
 func runCmd(args []string, cfg config.Config, stdout, stderr io.Writer, log *slog.Logger) int {
-	job, err := Parse(args, stderr)
+	spec, err := Parse(args, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -120,17 +120,14 @@ func runCmd(args []string, cfg config.Config, stdout, stderr io.Writer, log *slo
 		cli_out.Usage(stderr)
 		return exitUsage
 	}
-	if !resolveHost(&job, cfg, stderr, log) {
+	targets, ok := resolveTargets(spec.Targets, cfg, stderr, log)
+	if !ok {
 		return exitUsage
 	}
-	resolved := plugin.Resolve(job.File)
-	log.Info("resolved script", "arg", job.File, "path", resolved)
-	job.File = resolved
-	if err := remote.New(stdout, stderr, log).WithConfig(cfg).Run(job); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return exitError
-	}
-	return exitOK
+	resolved := plugin.Resolve(spec.File)
+	log.Info("resolved script", "arg", spec.File, "path", resolved, "hosts", targets)
+	spec.File = resolved
+	return runHosts(spec, targets, cfg, stdout, stderr, log)
 }
 
 // openLog opens the log files. If that fails, fgss still works: it warns once

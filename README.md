@@ -9,7 +9,7 @@ there, and clean up afterwards. It uses the system `ssh` and `scp`, so your
 ## Usage
 
 ```
-fgss [options] run [run-options] <host> <script|path> [script-args...]
+fgss [options] run [run-options] <host>[,<host>...] <script|path> [script-args...]
 fgss hosts [--names|--desc] [query...]
 fgss plugins [--desc] [query...]
 fgss config [--example]
@@ -80,6 +80,25 @@ alias or `user@host` is never rewritten, and a name with no match goes to
 fgss run stag health     # -> fgss: using host web-staging
 fgss run prod health     # -> fgss: "prod" matches several hosts: ...
 ```
+
+### Several hosts
+
+Give a comma-separated list (no spaces) to run the same script on many hosts.
+Each entry is resolved like a single host, and nothing runs if any entry is
+ambiguous. Duplicates are dropped.
+
+```sh
+fgss run web1,web2,db health            # one after another
+fgss run -j 3 web1,web2,db health       # three at a time
+fgss run --fail-fast web1,web2 deploy   # stop starting hosts after a failure
+```
+
+- Output lines are prefixed with `[host]`; stdin is not forwarded.
+- Hosts run one after another by default, so ssh passphrase and host-key
+  prompts still work. `-j N` runs up to `N` at once.
+- A failing host does not stop the others unless `--fail-fast` is given. A
+  summary is printed at the end and the exit status is 1 if any host failed.
+- With a single host the behaviour is unchanged (no prefix, stdin forwarded).
 
 ## Configuration
 

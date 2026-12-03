@@ -14,7 +14,7 @@ import (
 
 func Usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
-  fgss [options] run [run-options] <host> <script|path> [script-args...]
+  fgss [options] run [run-options] <host>[,<host>...] <script|path> [script-args...]
   fgss hosts [query...]
   fgss plugins
   fgss config [--example]
@@ -23,6 +23,7 @@ func Usage(w io.Writer) {
 
   <host>     user@host, an ssh alias from ~/.ssh/config, or a part of one
              alias (must match exactly one host; see "fgss hosts <part>")
+             Several hosts: comma-separated, no spaces (web1,web2,db).
   <script>   a path, or a name resolved in %s as <name> or <name>.sh
   script-args are passed to the script unchanged, flags included.
 
@@ -35,6 +36,14 @@ Config (behaviour only; paths are fixed), later overrides earlier:
            keep_remote_file, host_matching
   "fgss config" shows the settings in effect, "fgss config --example" prints
   the documented example file.
+
+Run options (before <host>):
+  -j N, --parallel N   run on N hosts at once (default 1: one after another)
+  --fail-fast          after the first failing host, do not start the rest
+
+With several hosts every output line is prefixed with [host], stdin is not
+forwarded, a failing host does not stop the others (unless --fail-fast), a
+summary is printed, and the exit status is 1 if any host failed.
 
 Options:
   -h, --help   show this help
