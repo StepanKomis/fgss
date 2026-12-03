@@ -22,3 +22,15 @@ func TestWrite(t *testing.T) {
 		t.Error("unsupported shell accepted")
 	}
 }
+
+func TestScriptsHandleHostLists(t *testing.T) {
+	for _, shell := range Shells {
+		var b bytes.Buffer
+		if err := Write(&b, shell); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), ",") || !strings.Contains(b.String(), "comma") {
+			t.Errorf("%s script does not handle comma-separated hosts", shell)
+		}
+	}
+}
