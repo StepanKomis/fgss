@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package run
 
 import (
 	"bytes"
+	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	"log/slog"
 	"strings"
 	"sync"
@@ -25,7 +26,7 @@ func TestPrefixWriter(t *testing.T) {
 func TestSummarize(t *testing.T) {
 	var buf bytes.Buffer
 	res := []result{{target: "a"}, {target: "b", err: errTest("boom")}, {target: "c", skipped: true}}
-	if code := summarize(res, &buf, discardLog()); code != exitError {
+	if code := summarize(res, &buf, discardLog()); code != exit.Error {
 		t.Errorf("code = %d", code)
 	}
 	for _, want := range []string{"3 hosts: 1 ok, 1 failed, 1 skipped", "b: boom", "c: skipped"} {
@@ -34,7 +35,7 @@ func TestSummarize(t *testing.T) {
 		}
 	}
 	buf.Reset()
-	if code := summarize([]result{{target: "a"}, {target: "b"}}, &buf, discardLog()); code != exitOK {
+	if code := summarize([]result{{target: "a"}, {target: "b"}}, &buf, discardLog()); code != exit.OK {
 		t.Errorf("all ok: code = %d", code)
 	}
 }

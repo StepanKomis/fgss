@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package run
 
 import (
 	"bytes"
 	"fmt"
+	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	"io"
 	"log/slog"
 	"sync"
@@ -28,9 +29,9 @@ func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr 
 	if len(targets) == 1 {
 		if err := remote.New(stdout, stderr, log).WithConfig(cfg).Run(spec.Job(targets[0])); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
-			return exitError
+			return exit.Error
 		}
-		return exitOK
+		return exit.OK
 	}
 
 	var mu sync.Mutex // keeps whole lines from different hosts apart
@@ -102,9 +103,9 @@ func summarize(results []result, stderr io.Writer, log *slog.Logger) int {
 	}
 	log.Info("run summary", "ok", ok, "failed", bad, "skipped", skipped)
 	if bad+skipped > 0 {
-		return exitError
+		return exit.Error
 	}
-	return exitOK
+	return exit.OK
 }
 
 // prefixWriter writes every complete line to w with prefix in front. Writes
