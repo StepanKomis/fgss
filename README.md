@@ -176,6 +176,9 @@ short. Per-user logs are written to `/var/log/fgss/<user>/`:
 - `all.log` – everything
 - `error.log` – errors only
 
+Everything that happens on a host is also written to the same two files in
+`/var/log/fgss/<user>/<host>/`.
+
 `--verbose` (or `verbose = true` in the [config](#configuration)) also
 enables debug-level records and echoes them to the terminal; `log_level`
 sets the level written to `all.log`. If the log directory is unusable, fgss warns once and carries on

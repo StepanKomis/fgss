@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
+	"github.com/StepanKomis/fgss/src/internal/cli/out/logging"
 	"io"
 	"log/slog"
 	"math/rand/v2"
@@ -29,7 +30,9 @@ type result struct {
 // the host and stdin is not forwarded, since it cannot be shared.
 func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr io.Writer, log *slog.Logger) int {
 	if len(targets) == 1 {
-		if err := remote.New(stdout, stderr, log).WithConfig(cfg).Run(spec.Job(targets[0])); err != nil {
+		hlog, closeHost := hostLog(log, targets[0], stderr)
+		defer closeHost()
+		if err := remote.New(stdout, stderr, hlog).WithConfig(cfg).Run(spec.Job(targets[0])); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return exit.Error
 		}
@@ -59,7 +62,9 @@ func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr 
 			p := colorPrefix(t, stdout)
 			out := newPrefixWriter(stdout, p, &mu)
 			errw := newPrefixWriter(stderr, p, &mu)
-			r := remote.New(out, errw, log).WithConfig(cfg)
+			hlog, closeHost := hostLog(log, t, stderr)
+			defer closeHost()
+			r := remote.New(out, errw, hlog).WithConfig(cfg)
 			r.Stdin = nil
 			err := r.Run(spec.Job(t))
 			out.Flush()
@@ -75,6 +80,17 @@ func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr 
 	}
 	wg.Wait()
 	return summarize(results, stderr, log)
+}
+
+// hostLog returns log extended with the host's own log files. If they cannot
+// be opened it warns once on stderr and returns log unchanged.
+func hostLog(log *slog.Logger, host string, stderr io.Writer) (*slog.Logger, func()) {
+	hlog, closeHost, err := logging.ForHost(log, host)
+	if err != nil {
+		log.Warn("host log", "host", host, "err", err)
+		fmt.Fprintf(stderr, "fgss: warning: no log for %s: %v\n", host, err)
+	}
+	return hlog, closeHost
 }
 
 // summarize prints one line with the totals plus one per failed or skipped
