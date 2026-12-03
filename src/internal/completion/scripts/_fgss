@@ -23,6 +23,9 @@ _fgss() {
         if ((pos == 0)); then
             local -a names disp
             local line
+            # Hosts are a comma list: complete the last segment only.
+            IPREFIX+=${PREFIX%"${PREFIX##*,}"}
+            PREFIX=${PREFIX##*,}
             for line in ${(f)"$(fgss hosts --desc -- "$PREFIX" 2>/dev/null)"}; do
                 names+=(${line%%$'\t'*})
                 disp+=("${line%%$'\t'*}  ${line#*$'\t'}")

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package run
 
 import (
 	"errors"
@@ -35,8 +35,24 @@ func TestParseRun(t *testing.T) {
 			t.Errorf("%s: unexpected error %v", c.name, err)
 			continue
 		}
-		if !reflect.DeepEqual(got, c.want) {
+		if len(got.Targets) != 1 || !reflect.DeepEqual(got.Job(got.Targets[0]), c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestParseMultiHost(t *testing.T) {
+	got, err := Parse([]string{"-j", "3", "--fail-fast", "a, b,,c@x", "health", "-j", "9"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := RunSpec{Targets: []string{"a", "b", "c@x"}, File: "health", Args: []string{"-j", "9"}, Parallel: 3, FailFast: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	for _, args := range [][]string{{",", "s"}, {"-j", "0", "a,b", "s"}} {
+		if _, err := Parse(args, io.Discard); err == nil {
+			t.Errorf("Parse(%q) should fail", args)
 		}
 	}
 }

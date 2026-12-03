@@ -13,8 +13,13 @@ function __fgss_at --description 'true if the first word is $argv[1] and the cur
     test (count $a) -eq $argv[2]; and test "$a[1]" = $argv[1]
 end
 
-function __fgss_hosts
-    fgss hosts --desc -- (commandline -ct) 2>/dev/null
+function __fgss_hosts --description 'hosts for the last segment of a comma list'
+    set -l tok (commandline -ct)
+    set -l head (string replace -r '[^,]*$' '' -- $tok)
+    set -l tail (string replace -r '^.*,' '' -- $tok)
+    for line in (fgss hosts --desc -- $tail 2>/dev/null)
+        echo $head$line
+    end
 end
 
 complete -c fgss -f

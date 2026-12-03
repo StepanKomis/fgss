@@ -4,6 +4,7 @@ package cli_logic
 
 import (
 	"bytes"
+	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,16 +20,16 @@ func TestExecute(t *testing.T) {
 		stdoutHas string
 		stderrHas string
 	}{
-		{"no args", nil, exitUsage, "", "Usage:"},
-		{"--version", []string{"--version"}, exitOK, "fgss ", ""},
-		{"version command", []string{"version"}, exitOK, "fgss ", ""},
-		{"-h", []string{"-h"}, exitOK, "", "Usage:"},
-		{"--help", []string{"--help"}, exitOK, "", "Usage:"},
-		{"help command", []string{"help"}, exitOK, "Usage:", ""},
-		{"run -h", []string{"run", "-h"}, exitOK, "", "Usage:"},
-		{"run without host", []string{"run"}, exitUsage, "", "run needs <host> and <script>"},
-		{"unknown command", []string{"frobnicate"}, exitUsage, "", `unknown command "frobnicate"`},
-		{"unknown global option", []string{"--nope", "run"}, exitUsage, "", "Usage:"},
+		{"no args", nil, exit.Usage, "", "Usage:"},
+		{"--version", []string{"--version"}, exit.OK, "fgss ", ""},
+		{"version command", []string{"version"}, exit.OK, "fgss ", ""},
+		{"-h", []string{"-h"}, exit.OK, "", "Usage:"},
+		{"--help", []string{"--help"}, exit.OK, "", "Usage:"},
+		{"help command", []string{"help"}, exit.OK, "Usage:", ""},
+		{"run -h", []string{"run", "-h"}, exit.OK, "", "Usage:"},
+		{"run without host", []string{"run"}, exit.Usage, "", "run needs <host> and <script>"},
+		{"unknown command", []string{"frobnicate"}, exit.Usage, "", `unknown command "frobnicate"`},
+		{"unknown global option", []string{"--nope", "run"}, exit.Usage, "", "Usage:"},
 	}
 	for _, c := range cases {
 		var out, errb bytes.Buffer
@@ -49,7 +50,7 @@ func TestExecuteLogsOutputAndErrors(t *testing.T) {
 	t.Setenv("FGSS_LOG_DIR", dir)
 
 	var out, errb bytes.Buffer
-	if code := Execute([]string{"frobnicate"}, &out, &errb); code != exitUsage {
+	if code := Execute([]string{"frobnicate"}, &out, &errb); code != exit.Usage {
 		t.Fatalf("exit %d", code)
 	}
 	all, _ := os.ReadFile(filepath.Join(dir, "all.log"))
@@ -69,7 +70,7 @@ func TestVerbose(t *testing.T) {
 	t.Setenv("FGSS_LOG_DIR", dir)
 
 	var out, errb bytes.Buffer
-	if code := Execute([]string{"--verbose", "version"}, &out, &errb); code != exitOK {
+	if code := Execute([]string{"--verbose", "version"}, &out, &errb); code != exit.OK {
 		t.Fatalf("exit %d", code)
 	}
 	if !strings.Contains(errb.String(), "verbose enabled") {
@@ -104,7 +105,7 @@ func TestConfigCommand(t *testing.T) {
 	}
 
 	var out, errb bytes.Buffer
-	if code := Execute([]string{"config"}, &out, &errb); code != exitOK {
+	if code := Execute([]string{"config"}, &out, &errb); code != exit.OK {
 		t.Fatalf("exit %d, stderr %q", code, errb.String())
 	}
 	if !strings.Contains(out.String(), "keep_remote_file = true") || !strings.Contains(out.String(), conf) {
@@ -116,7 +117,7 @@ func TestConfigCommand(t *testing.T) {
 
 	out.Reset()
 	errb.Reset()
-	if code := Execute([]string{"config", "--example"}, &out, &errb); code != exitOK || !strings.Contains(out.String(), "#host_matching = true") {
+	if code := Execute([]string{"config", "--example"}, &out, &errb); code != exit.OK || !strings.Contains(out.String(), "#host_matching = true") {
 		t.Errorf("--example: exit %d, stdout %q", code, out.String())
 	}
 }

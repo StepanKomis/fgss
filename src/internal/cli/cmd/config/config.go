@@ -1,38 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package config
 
 import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	"io"
 	"log/slog"
 
 	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
-	"github.com/StepanKomis/fgss/src/internal/config"
+	appconfig "github.com/StepanKomis/fgss/src/internal/config"
 )
 
-// configCmd handles `fgss config [--example]`: print the settings in effect
+// Run handles `fgss config [--example]`: print the settings in effect
 // and the files they came from, or the documented example config file.
-func configCmd(args []string, loaded config.Result, stdout, stderr io.Writer, log *slog.Logger) int {
+func Run(args []string, loaded appconfig.Result, stdout, stderr io.Writer, log *slog.Logger) int {
 	fs := cli_out.NewFlagSet("config", stderr)
 	example := fs.Bool("example", false, "print the documented example config file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
+			return exit.OK
 		}
 		log.Error("invalid config arguments", "err", err)
-		return exitUsage
+		return exit.Usage
 	}
 	if fs.NArg() > 0 {
 		log.Error("unexpected config arguments", "args", fs.Args())
 		fmt.Fprintln(stderr, "fgss: config takes no arguments")
-		return exitUsage
+		return exit.Usage
 	}
 	if *example {
-		fmt.Fprint(stdout, config.Example)
-		return exitOK
+		fmt.Fprint(stdout, appconfig.Example)
+		return exit.OK
 	}
 	fmt.Fprintln(stdout, "# files read (later ones override earlier ones):")
 	if len(loaded.Files) == 0 {
@@ -41,7 +42,7 @@ func configCmd(args []string, loaded config.Result, stdout, stderr io.Writer, lo
 	for _, f := range loaded.Files {
 		fmt.Fprintln(stdout, "#  ", f)
 	}
-	fmt.Fprintf(stdout, "# looked for: %s, %s\n", config.SystemPath, config.UserPath())
+	fmt.Fprintf(stdout, "# looked for: %s, %s\n", appconfig.SystemPath, appconfig.UserPath())
 	fmt.Fprint(stdout, loaded.Config.Format())
-	return exitOK
+	return exit.OK
 }

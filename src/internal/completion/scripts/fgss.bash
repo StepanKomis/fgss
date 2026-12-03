@@ -19,9 +19,14 @@ _fgss() {
     case $cmd in
     run)
         if ((pos == 0)); then
-            # Substring matches, so no prefix filtering here.
+            # Substring matches, so no prefix filtering here. Hosts are a
+            # comma list: search the last segment, keep the earlier ones.
+            local head=${cur%"${cur##*,}"} tail=${cur##*,} h
             local IFS=$'\n'
-            COMPREPLY=($(fgss hosts --names -- "$cur" 2>/dev/null))
+            COMPREPLY=()
+            for h in $(fgss hosts --names -- "$tail" 2>/dev/null); do
+                COMPREPLY+=("$head$h")
+            done
         elif ((pos == 1)); then
             # <script>: installed plugins and runnable files in ".";
             # a typed path falls back to ordinary file completion.
