@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package run
 
 import (
 	"errors"

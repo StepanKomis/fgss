@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package cli_logic
+package hosts
 
 import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	"io"
 	"log/slog"
 	"strings"
@@ -15,20 +16,20 @@ import (
 	"github.com/StepanKomis/fgss/src/internal/inventory"
 )
 
-// hostsCmd handles `fgss hosts [--names] [query...]`: list the inventory
+// Run handles `fgss hosts [--names] [query...]`: list the inventory
 // (~/.ssh/config), optionally narrowed to hosts matching every query term.
 // --names prints only aliases, one per line, for shell completion; with
 // --desc each line is "alias<TAB>user@host" so shells can show a menu.
-func hostsCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
+func Run(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 	fs := cli_out.NewFlagSet("hosts", stderr)
 	names := fs.Bool("names", false, "print only aliases, one per line")
 	desc := fs.Bool("desc", false, "like --names, with a tab and user@host after each alias")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
+			return exit.OK
 		}
 		log.Error("invalid hosts arguments", "err", err)
-		return exitUsage
+		return exit.Usage
 	}
 	query := strings.Join(fs.Args(), " ")
 
@@ -36,7 +37,7 @@ func hostsCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 	if err != nil {
 		log.Error("reading ssh config", "path", inventory.ConfigPath(), "err", err)
 		fmt.Fprintln(stderr, "fgss: cannot read ssh config:", err)
-		return exitError
+		return exit.Error
 	}
 	found := inventory.Search(all, query)
 	log.Info("hosts", "query", query, "found", len(found))
@@ -49,16 +50,16 @@ func hostsCmd(args []string, stdout, stderr io.Writer, log *slog.Logger) int {
 				fmt.Fprintln(stdout, h.Alias)
 			}
 		}
-		return exitOK
+		return exit.OK
 	}
 	if len(found) == 0 {
 		fmt.Fprintf(stderr, "fgss: no hosts match %q in %s\n", query, inventory.ConfigPath())
-		return exitError
+		return exit.Error
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	for _, h := range found {
 		fmt.Fprintf(tw, "%s\t%s\n", h.Alias, h.Target())
 	}
 	tw.Flush()
-	return exitOK
+	return exit.OK
 }
