@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/StepanKomis/fgss/src/internal/cli/exit"
+	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 
 	"github.com/StepanKomis/fgss/src/internal/config"
@@ -54,8 +56,9 @@ func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr 
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			out := newPrefixWriter(stdout, "["+t+"] ", &mu)
-			errw := newPrefixWriter(stderr, "["+t+"] ", &mu)
+			p := colorPrefix(t, stdout)
+			out := newPrefixWriter(stdout, p, &mu)
+			errw := newPrefixWriter(stderr, p, &mu)
 			r := remote.New(out, errw, log).WithConfig(cfg)
 			r.Stdin = nil
 			err := r.Run(spec.Job(t))
@@ -64,7 +67,7 @@ func runHosts(spec RunSpec, targets []string, cfg config.Config, stdout, stderr 
 			if err != nil {
 				mu.Lock()
 				failed = true
-				fmt.Fprintf(stderr, "[%s] error: %v\n", t, err)
+				fmt.Fprintf(stderr, "%serror: %v\n", p, err)
 				mu.Unlock()
 			}
 			results[i] = result{target: t, err: err}
@@ -106,6 +109,20 @@ func summarize(results []result, stderr io.Writer, log *slog.Logger) int {
 		return exit.Error
 	}
 	return exit.OK
+}
+
+// palette is the set of ANSI foreground colors a host prefix can get. Red is
+// left out so it stays recognisable as an error color.
+var palette = []int{32, 33, 34, 35, 36, 92, 93, 94, 95, 96}
+
+// colorPrefix returns "[host] ", wrapped in a randomly chosen color when w is
+// a terminal and NO_COLOR is not set.
+func colorPrefix(host string, w io.Writer) string {
+	plain := "[" + host + "] "
+	if !cli_out.IsTerminal(w) {
+		return plain
+	}
+	return fmt.Sprintf("\x1b[%dm[%s]\x1b[0m ", palette[rand.IntN(len(palette))], host)
 }
 
 // prefixWriter writes every complete line to w with prefix in front. Writes
