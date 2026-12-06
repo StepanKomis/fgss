@@ -6,6 +6,7 @@
 package logging
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -102,4 +103,64 @@ func Dir() (string, error) {
 // files cannot be opened, so logging never stops fgss from working.
 func Discard() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
+}
+
+// ForHost returns a logger that writes to base and also to all.log and
+// error.log in a per-host subdirectory of the log directory (Dir), plus a
+// function that closes those files. The host files follow base's level. If
+// they cannot be opened the error is returned together with base itself, so
+// the run can go on without them.
+func ForHost(base *slog.Logger, host string) (*slog.Logger, func(), error) {
+	dir, err := Dir()
+	if err != nil {
+		return base, func() {}, fmt.Errorf("host log dir: %w", err)
+	}
+	return forHostIn(base, dir, host)
+}
+
+func forHostIn(base *slog.Logger, dir, host string) (*slog.Logger, func(), error) {
+	dir = filepath.Join(dir, hostDirName(host))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return base, func() {}, fmt.Errorf("create host log dir: %w", err)
+	}
+	all, err := openLog(filepath.Join(dir, AllFile))
+	if err != nil {
+		return base, func() {}, err
+	}
+	errf, err := openLog(filepath.Join(dir, ErrorFile))
+	if err != nil {
+		all.Close()
+		return base, func() {}, err
+	}
+	h := slog.NewMultiHandler(
+		base.Handler(),
+		followLevel{slog.NewTextHandler(all, &slog.HandlerOptions{Level: slog.LevelDebug}), base},
+		slog.NewTextHandler(errf, &slog.HandlerOptions{Level: slog.LevelError}),
+	)
+	return slog.New(h).With("host", host), func() { all.Close(); errf.Close() }, nil
+}
+
+// hostDirName makes a host name safe to use as one path element.
+func hostDirName(host string) string {
+	n := strings.NewReplacer("/", "_", string(filepath.Separator), "_").Replace(host)
+	if n == "" || n == "." || n == ".." {
+		return "_" + n
+	}
+	return n
+}
+
+// followLevel enables a record only if base would log it too.
+type followLevel struct {
+	slog.Handler
+	base *slog.Logger
+}
+
+func (f followLevel) Enabled(ctx context.Context, l slog.Level) bool {
+	return f.base.Enabled(ctx, l) && f.Handler.Enabled(ctx, l)
+}
+func (f followLevel) WithAttrs(a []slog.Attr) slog.Handler {
+	return followLevel{f.Handler.WithAttrs(a), f.base}
+}
+func (f followLevel) WithGroup(n string) slog.Handler {
+	return followLevel{f.Handler.WithGroup(n), f.base}
 }

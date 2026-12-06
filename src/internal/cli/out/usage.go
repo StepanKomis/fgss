@@ -27,7 +27,8 @@ func Usage(w io.Writer) {
   <script>   a path, or a name resolved in %s as <name> or <name>.sh
   script-args are passed to the script unchanged, flags included.
 
-Logs (all.log, error.log) are written per user to %s.
+Logs (all.log, error.log) are written per user to %s,
+and per host to <that dir>/<host>/.
 
 Config (behaviour only; paths are fixed), later overrides earlier:
   %s

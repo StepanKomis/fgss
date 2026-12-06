@@ -95,3 +95,32 @@ func TestDir(t *testing.T) {
 		t.Errorf("override Dir() = %q", d)
 	}
 }
+
+func TestForHost(t *testing.T) {
+	base, dir := t.TempDir(), t.TempDir()
+	l, err := New(base, slog.LevelInfo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	h, closeHost, err := forHostIn(l.Logger, dir, "web/1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Debug("hidden")
+	h.Info("hello")
+	h.Error("boom")
+	closeHost()
+
+	hd := filepath.Join(dir, "web_1")
+	all, errs := read(t, filepath.Join(hd, AllFile)), read(t, filepath.Join(hd, ErrorFile))
+	if strings.Contains(all, "hidden") || !strings.Contains(all, "hello") || !strings.Contains(all, "host=web/1") {
+		t.Errorf("host all.log = %q", all)
+	}
+	if strings.Contains(errs, "hello") || !strings.Contains(errs, "boom") {
+		t.Errorf("host error.log = %q", errs)
+	}
+	if !strings.Contains(read(t, filepath.Join(base, AllFile)), "hello") {
+		t.Error("base log lost the record")
+	}
+}
