@@ -109,21 +109,28 @@ groups  = staging
 ```
 
 Once `hosts.inv` exists it is the **only** host source for `hosts`, `run`,
-`groups` and completion; `~/.ssh/config` is just the input of `generate`/`add`
+`groups` and completion; `~/.ssh/config` is just the input of `generate`
 (`fgss hosts --ssh` lists it). Without a `hosts.inv`, fgss falls back to the
 ssh config. A host value wins over the group's.
 
 ```sh
 fgss groups [--names] [@group...]   # list groups and members
 fgss generate [-i <ssh-config>]     # copy hosts from ~/.ssh/config (or the file) into hosts.inv
-fgss add [--group g1,g2] <host>...  # copy single hosts from the ssh config
+fgss add [flags] [<name>]           # interactive form that creates one host
 fgss remove <host>...               # delete hosts from hosts.inv
 ```
 
-`generate`/`add` copy `hostname`, `port`, `user` and the `IdentityFile` (as a
+`generate` copies `hostname`, `port`, `user` and the `IdentityFile` (as a
 named key, `key.<name>` is appended to your `fgss.conf`). Hosts behind
 `ProxyJump`/`ProxyCommand` are skipped. Existing `hosts.inv` entries are never
 changed, so `generate` can be re-run to pick up new hosts.
+
+`add` asks for one host at a time, like `ssh-keygen`: name, address, port
+(`22`), user, key (a name from `fgss.conf` or a path, which is recorded as
+`key.<name>`), jump host and groups, shows the `[host]` block and writes it
+after confirmation. Flags (`--address --port --user --key --jump --group`)
+answer questions in advance; `fgss add web9 --address 192.0.2.9` runs without
+any prompt, so it works in scripts.
 
 ### ssh config
 

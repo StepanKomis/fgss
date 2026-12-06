@@ -47,8 +47,7 @@ _fgss() {
         COMPREPLY=()
         ;;
     add)
-        local IFS=$'\n'
-        COMPREPLY=($(fgss hosts --ssh --names -- "$cur" 2>/dev/null))
+        COMPREPLY=($(compgen -W "--address --port --user --key --jump --group" -- "$cur"))
         ;;
     remove)
         COMPREPLY=($(compgen -W "$(fgss hosts --names 2>/dev/null)" -- "$cur"))

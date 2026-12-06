@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 
 	cmdadd "github.com/StepanKomis/fgss/src/internal/cli/cmd/add"
 	cmdcompletion "github.com/StepanKomis/fgss/src/internal/cli/cmd/completion"
@@ -100,7 +101,7 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 	case "generate":
 		return cmdgenerate.Run(rest[1:], stdout, stderr, log)
 	case "add":
-		return cmdadd.Run(rest[1:], stdout, stderr, log)
+		return cmdadd.Run(rest[1:], os.Stdin, stdout, stderr, log)
 	case "remove":
 		return cmdremove.Run(rest[1:], stdout, stderr, log)
 	case "plugins":

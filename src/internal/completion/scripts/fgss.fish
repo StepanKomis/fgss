@@ -38,5 +38,7 @@ complete -c fgss -n '__fgss_at run 2; and not string match -q "*/*" -- (commandl
 complete -c fgss -n '__fgss_at run 2; and string match -q "*/*" -- (commandline -ct)' -F
 complete -c fgss -n '__fgss_at completion 1' -a 'bash zsh fish'
 complete -c fgss -n '__fgss_at config 1' -l example -d 'print the documented example config'
-complete -c fgss -n '__fgss_at add 1' -a '(fgss hosts --ssh --names 2>/dev/null)'
+for o in address port user key jump group
+    complete -c fgss -n '__fgss_at add 1' -l $o -r
+end
 complete -c fgss -n '__fgss_at remove 1' -a '(fgss hosts --names 2>/dev/null)'

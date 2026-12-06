@@ -21,7 +21,7 @@ func KeyName(identityFile string) string {
 	return unsafeKey.ReplaceAllString(n, "_")
 }
 
-// FormatHost renders the [host] block for h. Only hostname, port, user and
+// FormatHost renders the [host] block for h. Only hostname, port, user, jump and
 // key (named keyName) are copied.
 func FormatHost(h Host, keyName string, groups []string) string {
 	var b strings.Builder
@@ -34,6 +34,7 @@ func FormatHost(h Host, keyName string, groups []string) string {
 	w("hostname", h.HostName)
 	w("port", h.Port)
 	w("user", h.User)
+	w("jump", h.Jump)
 	w("key", keyName)
 	w("groups", strings.Join(groups, ", "))
 	return b.String()
