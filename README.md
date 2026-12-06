@@ -1,10 +1,40 @@
 # FGSS
 
-**F**ucking **G**ood **S**ecure **S**hell
+**F**inally **G**ood **S**ecure **S**hell
 
 Push a local script (or binary) to a remote host over `ssh`/`scp`, run it
 there, and clean up afterwards. It uses the system `ssh` and `scp`, so your
 `~/.ssh/config` (aliases, keys, jump hosts) just works.
+
+## Installation
+
+fgss needs an OpenSSH client at runtime (and Go to build it).
+
+**Arch Linux** (AUR):
+
+```sh
+yay -S fgss                # or any other AUR helper
+```
+
+**Debian / Ubuntu** (no repository package yet, build the `.deb` yourself):
+
+```sh
+git clone https://github.com/StepanKomis/fgss
+cd fgss
+dpkg-buildpackage -us -uc
+sudo apt install ../fgss_*.deb
+```
+
+**Any Linux**, from source:
+
+```sh
+git clone https://github.com/StepanKomis/fgss
+cd fgss
+sudo make install
+```
+
+See [Building and installing](#building-and-installing) for what gets
+installed and where.
 
 ## Usage
 
@@ -93,7 +123,8 @@ fgss run -j 3 web1,web2,db health       # three at a time
 fgss run --fail-fast web1,web2 deploy   # stop starting hosts after a failure
 ```
 
-- Output lines are prefixed with `[host]`; stdin is not forwarded.
+- Output lines are prefixed with `[host]`, each host in its own color when
+  output is a terminal (`NO_COLOR` turns it off); stdin is not forwarded.
 - Hosts run one after another by default, so ssh passphrase and host-key
   prompts still work. `-j N` runs up to `N` at once.
 - A failing host does not stop the others unless `--fail-fast` is given. A
@@ -208,8 +239,9 @@ FGSS_SCRIPTS_DIR=dev-scripts ./fgss run myserver echo-args "a b" '$HOME' "it's"
 
 ```
 src/cmd/fgss/                 entry point
-src/internal/cli/cli_logic/   argument parsing and command dispatch
-src/internal/cli/out/         usage text, logging
+src/internal/cli/cli_logic/   top-level argument parsing and command dispatch
+src/internal/cli/cmd/         one package per command (run, hosts, plugins, config, completion)
+src/internal/cli/out/         usage text, terminal detection, logging
 src/internal/inventory/       ~/.ssh/config parsing, host search
 src/internal/config/          config file parsing + documented example (fgss.conf)
 src/internal/completion/      bash/zsh/fish completion scripts (embedded)

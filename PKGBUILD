@@ -1,6 +1,6 @@
 # Maintainer: StepanKomis <komis.stepan@gmail.com>
 pkgname=fgss
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Push and run scripts on remote hosts over ssh/scp, using your ssh config'
 arch=('x86_64' 'aarch64')
@@ -10,7 +10,7 @@ depends=('openssh' 'glibc')
 makedepends=('go')
 backup=('etc/fgss/fgss.conf' 'etc/fgss/scripts/health.sh')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('b014e1ed7d996c4ea4e1e0f2a03c5d915ed31f15ef8ef3f9523e1ae7965ccbeb')
+sha256sums=('SKIP') # run `updpkgsums` once the v0.1.1 tag exists
 
 package() {
   cd "fgss-$pkgver"
