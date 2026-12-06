@@ -16,12 +16,14 @@ func Usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
   fgss [options] run [run-options] <host>[,<host>...] <script|path> [script-args...]
   fgss hosts [query...]
+  fgss groups [--names] [@group...]
   fgss plugins
   fgss config [--example]
   fgss completion <bash|zsh|fish>
   fgss version
 
-  <host>     user@host, an ssh alias from ~/.ssh/config, or a part of one
+  <host>     @group (from ~/.config/fgss/hosts.inv, see "fgss groups"),
+             user@host, an ssh alias from ~/.ssh/config, or a part of one
              alias (must match exactly one host; see "fgss hosts <part>")
              Several hosts: comma-separated, no spaces (web1,web2,db).
   <script>   a path, or a name resolved in %s as <name> or <name>.sh

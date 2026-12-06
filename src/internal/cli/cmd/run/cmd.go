@@ -29,10 +29,11 @@ func Run(args []string, cfg config.Config, stdout, stderr io.Writer, log *slog.L
 		cli_out.Usage(stderr)
 		return exit.Usage
 	}
-	targets, ok := resolveTargets(spec.Targets, cfg, stderr, log)
+	targets, conns, ok := resolveTargets(spec.Targets, cfg, stderr, log)
 	if !ok {
 		return exit.Usage
 	}
+	spec.Conns = conns
 	resolved := plugin.Resolve(spec.File)
 	log.Info("resolved script", "arg", spec.File, "path", resolved, "hosts", targets)
 	spec.File = resolved
