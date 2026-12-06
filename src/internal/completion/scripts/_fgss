@@ -13,7 +13,7 @@ _fgss() {
         if [[ $PREFIX == -* ]]; then
             compadd -- -h --help --version --verbose
         else
-            compadd -- run hosts plugins config version help completion
+            compadd -- run hosts groups generate add remove plugins config version help completion
         fi
         return
     fi
@@ -36,6 +36,7 @@ _fgss() {
             # do not let zsh drop those that are not prefix matches.
             # -d shows "alias  user@host"; -l lists one per line.
             compadd -U -l -d disp -a names
+            [[ $PREFIX == @* ]] && compadd -- ${(f)"$(fgss groups --names 2>/dev/null)"}
         elif ((pos == 1)); then
             # <script>: installed plugins and runnable files in ".";
             # a typed path falls back to ordinary file completion.
@@ -53,6 +54,12 @@ _fgss() {
         else
             _files
         fi
+        ;;
+    add)
+        compadd -- ${(f)"$(fgss hosts --ssh --names 2>/dev/null)"}
+        ;;
+    remove)
+        compadd -- ${(f)"$(fgss hosts --names 2>/dev/null)"}
         ;;
     config)
         ((pos == 0)) && compadd -- --example

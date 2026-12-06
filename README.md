@@ -86,13 +86,54 @@ separately.
 
 ## Inventory
 
+### Groups (`hosts.inv`)
+
+Optional `~/.config/fgss/hosts.inv` (`FGSS_INVENTORY` overrides the path)
+defines groups and per-host connection settings. `fgss run @staging health`
+runs on every member of the group `staging`; `@all` is every host.
+
+```ini
+[group staging]
+key = deploy_ed          # named key, defined as key.deploy_ed = <path> in fgss.conf
+
+[host web1]
+hostname = web1.example.com
+port     = 2222
+user     = deploy
+groups   = staging
+
+[host web2]
+address = 192.0.2.7      # used when there is no hostname
+jump    = web1           # another inventory host, or [user@]host[:port]
+groups  = staging
+```
+
+Once `hosts.inv` exists it is the **only** host source for `hosts`, `run`,
+`groups` and completion; `~/.ssh/config` is just the input of `generate`/`add`
+(`fgss hosts --ssh` lists it). Without a `hosts.inv`, fgss falls back to the
+ssh config. A host value wins over the group's.
+
+```sh
+fgss groups [--names] [@group...]   # list groups and members
+fgss generate [-i <ssh-config>]     # copy hosts from ~/.ssh/config (or the file) into hosts.inv
+fgss add [--group g1,g2] <host>...  # copy single hosts from the ssh config
+fgss remove <host>...               # delete hosts from hosts.inv
+```
+
+`generate`/`add` copy `hostname`, `port`, `user` and the `IdentityFile` (as a
+named key, `key.<name>` is appended to your `fgss.conf`). Hosts behind
+`ProxyJump`/`ProxyCommand` are skipped. Existing `hosts.inv` entries are never
+changed, so `generate` can be re-run to pick up new hosts.
+
+### ssh config
+
 The host inventory is your `~/.ssh/config` (`FGSS_SSH_CONFIG` overrides the
 path). Every concrete `Host` entry is a host; wildcard (`*`, `?`) and negated
 (`!`) patterns are skipped, and `Include` files are followed. `HostName` and
 `User` are shown next to the alias.
 
 ```sh
-fgss hosts              # list all hosts
+fgss hosts              # list all hosts: aliases (a/b when one Host line has several), user, host
 fgss hosts prod web     # hosts matching every term
 ```
 
@@ -240,9 +281,9 @@ FGSS_SCRIPTS_DIR=dev-scripts ./fgss run myserver echo-args "a b" '$HOME' "it's"
 ```
 src/cmd/fgss/                 entry point
 src/internal/cli/cli_logic/   top-level argument parsing and command dispatch
-src/internal/cli/cmd/         one package per command (run, hosts, plugins, config, completion)
+src/internal/cli/cmd/         one package per command (run, hosts, groups, generate, add, remove, plugins, config, completion)
 src/internal/cli/out/         usage text, terminal detection, logging
-src/internal/inventory/       ~/.ssh/config parsing, host search
+src/internal/inventory/       ~/.ssh/config + hosts.inv parsing, groups, host search
 src/internal/config/          config file parsing + documented example (fgss.conf)
 src/internal/completion/      bash/zsh/fish completion scripts (embedded)
 src/internal/plugin/          plugin directory lookup
