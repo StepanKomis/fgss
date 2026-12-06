@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
+	"github.com/StepanKomis/fgss/src/internal/inventory"
 	"github.com/StepanKomis/fgss/src/internal/remote"
 )
 
@@ -18,11 +19,19 @@ type RunSpec struct {
 	Args     []string // script arguments, verbatim
 	Parallel int      // hosts running at once; 1 means one after another
 	FailFast bool     // stop starting new hosts after the first failure
+
+	// Conns maps a host name to how ssh reaches it (hosts.inv hosts only);
+	// set by Run after the targets are resolved.
+	Conns map[string]inventory.Conn
 }
 
 // Job returns the job for one host of the spec.
 func (s RunSpec) Job(target string) remote.Job {
-	return remote.Job{Target: target, File: s.File, Args: s.Args}
+	j := remote.Job{Target: target, File: s.File, Args: s.Args}
+	if c, ok := s.Conns[target]; ok {
+		j.Target, j.Opts = c.Dest, c.Opts
+	}
+	return j
 }
 
 // Parse splits the arguments that follow "run":

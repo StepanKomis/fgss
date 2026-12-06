@@ -164,3 +164,21 @@ func TestRunConfigOptions(t *testing.T) {
 		t.Errorf("ssh call = %q", lines[1])
 	}
 }
+
+func TestRunPassesHostOptions(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	r := newRunner(stub(t, dir, "scp", log, "0"), stub(t, dir, "ssh", log, "0"))
+	r.SSHOpts = []string{"-o", "ConnectTimeout=5"}
+
+	if err := r.Run(Job{Target: "10.0.0.1", File: "/x/health.sh", Opts: []string{"-o", "Port=2222"}}); err != nil {
+		t.Fatal(err)
+	}
+	lines := readLog(t, log)
+	if !strings.HasPrefix(lines[0], "scp -o Port=2222 /x/health.sh 10.0.0.1:") {
+		t.Errorf("scp: %q", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "ssh -o ConnectTimeout=5 -o Port=2222 -q 10.0.0.1 ") {
+		t.Errorf("ssh: %q", lines[1])
+	}
+}

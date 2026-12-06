@@ -40,9 +40,9 @@ Host web-prod
 		t.Fatal(err)
 	}
 	want := []Host{
-		{"extra-db", "10.0.0.9", ""},
-		{"web-prod", "web.example.com", "deploy"},
-		{"web-staging", "web.example.com", "deploy"},
+		{Alias: "extra-db", HostName: "10.0.0.9"},
+		{Alias: "web-prod", HostName: "web.example.com", User: "deploy"},
+		{Alias: "web-staging", HostName: "web.example.com", User: "deploy"},
 	}
 	if !reflect.DeepEqual(hosts, want) {
 		t.Fatalf("got %+v, want %+v", hosts, want)

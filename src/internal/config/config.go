@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -42,13 +43,14 @@ var systemPath = SystemPath
 
 // Config holds the effective settings.
 type Config struct {
-	Verbose        bool       // debug log + echo it on the terminal (like --verbose)
-	LogLevel       slog.Level // minimum level written to all.log
-	SSHOptions     []string   // extra arguments for ssh
-	SCPOptions     []string   // extra arguments for scp
-	RemoteTmpDir   string     // absolute remote directory the file is uploaded to
-	KeepRemoteFile bool       // do not remove the uploaded file afterwards
-	HostMatching   bool       // `run` may expand a part of a host name
+	Verbose        bool              // debug log + echo it on the terminal (like --verbose)
+	LogLevel       slog.Level        // minimum level written to all.log
+	SSHOptions     []string          // extra arguments for ssh
+	SCPOptions     []string          // extra arguments for scp
+	RemoteTmpDir   string            // absolute remote directory the file is uploaded to
+	KeepRemoteFile bool              // do not remove the uploaded file afterwards
+	HostMatching   bool              // `run` may expand a part of a host name
+	Keys           map[string]string // key.<name> = path: named ssh keys for hosts.inv
 }
 
 // Default returns the built-in settings.
@@ -148,6 +150,16 @@ func (c *Config) set(key, val string) (err error) {
 	case "host_matching":
 		c.HostMatching, err = parseBool(val)
 	default:
+		if name, ok := strings.CutPrefix(key, "key."); ok && name != "" {
+			// copy so a base Config is never modified through the map
+			m := make(map[string]string, len(c.Keys)+1)
+			for k, v := range c.Keys {
+				m[k] = v
+			}
+			m[name] = val
+			c.Keys = m
+			return nil
+		}
 		err = fmt.Errorf("unknown option")
 	}
 	return err
@@ -233,6 +245,14 @@ func (c Config) Format() string {
 	w("remote_tmp_dir", c.RemoteTmpDir)
 	w("keep_remote_file", strconv.FormatBool(c.KeepRemoteFile))
 	w("host_matching", strconv.FormatBool(c.HostMatching))
+	names := make([]string, 0, len(c.Keys))
+	for k := range c.Keys {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		w("key."+k, c.Keys[k])
+	}
 	return b.String()
 }
 

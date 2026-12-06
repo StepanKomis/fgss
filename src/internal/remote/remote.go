@@ -26,6 +26,7 @@ type Job struct {
 	Target string   // "user@host" or an alias from ~/.ssh/config
 	File   string   // local script or binary to upload
 	Args   []string // arguments for the script, passed through verbatim
+	Opts   []string // per-host ssh/scp options (port, jump, key), after the global ones
 }
 
 // Runner runs files on remote hosts. The zero value is not usable; use New.
@@ -138,7 +139,7 @@ func (r *Runner) Run(j Job) error {
 
 	// 1. Upload. scp's own diagnostics are discarded; the user gets a
 	// short message instead.
-	if err := r.run(nil, r.SCP, r.scpArgs(j.File, j.Target+":"+remote)...); err != nil {
+	if err := r.run(nil, r.SCP, r.scpArgs(j.Opts, j.File, j.Target+":"+remote)...); err != nil {
 		if exitCode(err) == sshConnFailed {
 			return r.fail("could not connect to the server")
 		}
@@ -159,7 +160,7 @@ func (r *Runner) Run(j Job) error {
 	r.log().Debug("remote command", "cmd", remoteCmd)
 	// -q silences ssh's own messages; stderr is still passed through because
 	// it carries the script's own error output.
-	if err := r.run(r.Stderr, r.SSH, r.sshArgs(j.Target, remoteCmd)...); err != nil {
+	if err := r.run(r.Stderr, r.SSH, r.sshArgs(j.Opts, j.Target, remoteCmd)...); err != nil {
 		switch code := exitCode(err); code {
 		case sshConnFailed:
 			return r.fail("connection to the server was lost during script execution")
@@ -174,13 +175,13 @@ func (r *Runner) Run(j Job) error {
 }
 
 // scpArgs puts the configured options in front of the file arguments.
-func (r *Runner) scpArgs(args ...string) []string {
-	return append(append([]string{}, r.SCPOpts...), args...)
+func (r *Runner) scpArgs(opts []string, args ...string) []string {
+	return append(append(append([]string{}, r.SCPOpts...), opts...), args...)
 }
 
 // sshArgs builds the ssh arguments: configured options, -q, host, command.
-func (r *Runner) sshArgs(target, cmd string) []string {
-	return append(append(append([]string{}, r.SSHOpts...), "-q"), target, cmd)
+func (r *Runner) sshArgs(opts []string, target, cmd string) []string {
+	return append(append(append(append([]string{}, r.SSHOpts...), opts...), "-q"), target, cmd)
 }
 
 // fail logs the user-facing message and returns it as an error.

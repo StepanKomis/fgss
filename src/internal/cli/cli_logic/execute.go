@@ -11,6 +11,7 @@ import (
 
 	cmdcompletion "github.com/StepanKomis/fgss/src/internal/cli/cmd/completion"
 	cmdconfig "github.com/StepanKomis/fgss/src/internal/cli/cmd/config"
+	cmdgroups "github.com/StepanKomis/fgss/src/internal/cli/cmd/groups"
 	cmdhosts "github.com/StepanKomis/fgss/src/internal/cli/cmd/hosts"
 	cmdplugins "github.com/StepanKomis/fgss/src/internal/cli/cmd/plugins"
 	cmdrun "github.com/StepanKomis/fgss/src/internal/cli/cmd/run"
@@ -91,6 +92,8 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 		return cmdrun.Run(rest[1:], cfg, stdout, stderr, log)
 	case "hosts":
 		return cmdhosts.Run(rest[1:], stdout, stderr, log)
+	case "groups":
+		return cmdgroups.Run(rest[1:], stdout, stderr, log)
 	case "plugins":
 		return cmdplugins.Run(rest[1:], stdout, stderr, log)
 	case "config":

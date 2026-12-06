@@ -16,10 +16,10 @@ func aliases(hs []Host) []string {
 }
 
 var sample = []Host{
-	{"db-prod", "10.0.0.1", "root"},
-	{"web-prod", "web.example.com", "deploy"},
-	{"web", "1.1.1.1", ""},
-	{"web-staging", "stg.example.com", "deploy"},
+	{Alias: "db-prod", HostName: "10.0.0.1", User: "root"},
+	{Alias: "web-prod", HostName: "web.example.com", User: "deploy"},
+	{Alias: "web", HostName: "1.1.1.1", User: ""},
+	{Alias: "web-staging", HostName: "stg.example.com", User: "deploy"},
 }
 
 func TestSearch(t *testing.T) {
