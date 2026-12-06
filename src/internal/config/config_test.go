@@ -158,3 +158,18 @@ func TestFormatRoundTrip(t *testing.T) {
 		t.Errorf("round trip: got %+v, warns %v", got, warns)
 	}
 }
+
+func TestEnsureKeys(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "fgss.conf")
+	if err := os.WriteFile(p, []byte("key.old = /x\nverbose = true"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	added, err := EnsureKeys(p, map[string]string{"old": "/changed", "new": "~/.ssh/new"})
+	if err != nil || len(added) != 1 || added[0] != "new" {
+		t.Fatalf("%v %v", added, err)
+	}
+	data, _ := os.ReadFile(p)
+	if string(data) != "key.old = /x\nverbose = true\nkey.new = ~/.ssh/new\n" {
+		t.Fatalf("%q", data)
+	}
+}

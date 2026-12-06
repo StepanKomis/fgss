@@ -70,19 +70,26 @@ func (p *parser) file(path string, depth int) error {
 		switch strings.ToLower(key) {
 		case "host":
 			current = current[:0]
+			var names []string
+			var created []*Host
 			for _, pat := range strings.Fields(val) {
 				if strings.ContainsAny(pat, "*?!") {
 					continue // wildcard/negated patterns are not hosts
 				}
+				names = append(names, pat)
 				h, ok := p.seen[pat]
 				if !ok {
 					h = &Host{Alias: pat}
 					p.seen[pat] = h
 					current = append(current, h)
+					created = append(created, h)
 				}
 				// A repeated alias keeps its first definition: it is
 				// not added to current, so later options cannot
 				// override it.
+			}
+			for _, h := range created {
+				h.Names = names
 			}
 		case "match":
 			current = current[:0]
@@ -96,6 +103,24 @@ func (p *parser) file(path string, depth int) error {
 			for _, h := range current {
 				if h.User == "" {
 					h.User = val
+				}
+			}
+		case "port":
+			for _, h := range current {
+				if h.Port == "" {
+					h.Port = val
+				}
+			}
+		case "identityfile":
+			for _, h := range current {
+				if h.IdentityFile == "" {
+					h.IdentityFile = val
+				}
+			}
+		case "proxyjump", "proxycommand":
+			for _, h := range current {
+				if h.Jump == "" {
+					h.Jump = val
 				}
 			}
 		case "include":

@@ -263,3 +263,42 @@ func fields(s string) []string {
 	}
 	return nil
 }
+
+// EnsureKeys appends "key.<name> = <path>" for every key that path does not
+// define yet; existing lines are never changed. A missing file is created.
+// It returns the names that were added, sorted.
+func EnsureKeys(path string, keys map[string]string) ([]string, error) {
+	old, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(string(old), "\n") {
+		k, _, ok := strings.Cut(stripComment(l), "=")
+		if ok {
+			have[strings.ToLower(strings.TrimSpace(k))] = true
+		}
+	}
+	var names []string
+	for n := range keys {
+		if !have["key."+strings.ToLower(n)] {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return nil, nil
+	}
+	var b strings.Builder
+	b.Write(old)
+	if len(old) > 0 && !strings.HasSuffix(string(old), "\n") {
+		b.WriteString("\n")
+	}
+	for _, n := range names {
+		fmt.Fprintf(&b, "key.%s = %s\n", n, keys[n])
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	return names, os.WriteFile(path, []byte(b.String()), 0o600)
+}
