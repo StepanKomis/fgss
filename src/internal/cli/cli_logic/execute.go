@@ -9,11 +9,14 @@ import (
 	"io"
 	"log/slog"
 
+	cmdadd "github.com/StepanKomis/fgss/src/internal/cli/cmd/add"
 	cmdcompletion "github.com/StepanKomis/fgss/src/internal/cli/cmd/completion"
 	cmdconfig "github.com/StepanKomis/fgss/src/internal/cli/cmd/config"
+	cmdgenerate "github.com/StepanKomis/fgss/src/internal/cli/cmd/generate"
 	cmdgroups "github.com/StepanKomis/fgss/src/internal/cli/cmd/groups"
 	cmdhosts "github.com/StepanKomis/fgss/src/internal/cli/cmd/hosts"
 	cmdplugins "github.com/StepanKomis/fgss/src/internal/cli/cmd/plugins"
+	cmdremove "github.com/StepanKomis/fgss/src/internal/cli/cmd/remove"
 	cmdrun "github.com/StepanKomis/fgss/src/internal/cli/cmd/run"
 	"github.com/StepanKomis/fgss/src/internal/cli/exit"
 	cli_out "github.com/StepanKomis/fgss/src/internal/cli/out"
@@ -94,6 +97,12 @@ func Execute(args []string, stdout, stderr io.Writer) (code int) {
 		return cmdhosts.Run(rest[1:], stdout, stderr, log)
 	case "groups":
 		return cmdgroups.Run(rest[1:], stdout, stderr, log)
+	case "generate":
+		return cmdgenerate.Run(rest[1:], stdout, stderr, log)
+	case "add":
+		return cmdadd.Run(rest[1:], stdout, stderr, log)
+	case "remove":
+		return cmdremove.Run(rest[1:], stdout, stderr, log)
 	case "plugins":
 		return cmdplugins.Run(rest[1:], stdout, stderr, log)
 	case "config":
