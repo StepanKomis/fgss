@@ -3,6 +3,7 @@
 package inventory
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -121,5 +122,22 @@ func TestConnPrefersSSHConfigAlias(t *testing.T) {
 	c, _ := inv.Conn("web1", nil)
 	if c.Dest != "web1" || len(c.Opts) != 0 {
 		t.Fatalf("%+v", c)
+	}
+}
+
+func TestLoadInventoryUsesOnlyHostsInv(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "ssh"), "Host from-ssh\n  HostName 192.0.2.1\n")
+	t.Setenv("FGSS_SSH_CONFIG", filepath.Join(dir, "ssh"))
+	t.Setenv("FGSS_INVENTORY", filepath.Join(dir, "hosts.inv"))
+
+	inv, err := LoadInventory() // no hosts.inv yet: ssh config fallback
+	if err != nil || len(inv.Hosts) != 1 || inv.Hosts[0].Alias != "from-ssh" {
+		t.Fatalf("%+v %v", inv, err)
+	}
+	write(t, filepath.Join(dir, "hosts.inv"), "[host only-inv]\nhostname = 192.0.2.2\n")
+	inv, err = LoadInventory()
+	if err != nil || len(inv.Hosts) != 1 || inv.Hosts[0].Alias != "only-inv" {
+		t.Fatalf("ssh config must not be mixed in: %+v %v", inv, err)
 	}
 }

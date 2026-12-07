@@ -11,7 +11,7 @@ _fgss() {
         if [[ $cur == -* ]]; then
             COMPREPLY=($(compgen -W "-h --help --version --verbose" -- "$cur"))
         else
-            COMPREPLY=($(compgen -W "run hosts plugins config version help completion" -- "$cur"))
+            COMPREPLY=($(compgen -W "run hosts groups generate add remove plugins config version help completion" -- "$cur"))
         fi
         return
     fi
@@ -24,7 +24,8 @@ _fgss() {
             local head=${cur%"${cur##*,}"} tail=${cur##*,} h
             local IFS=$'\n'
             COMPREPLY=()
-            for h in $(fgss hosts --names -- "$tail" 2>/dev/null); do
+            for h in $(fgss groups --names 2>/dev/null) $(fgss hosts --names -- "$tail" 2>/dev/null); do
+                [[ $h == @* && $h != "$tail"* ]] && continue
                 COMPREPLY+=("$head$h")
             done
         elif ((pos == 1)); then
@@ -42,8 +43,14 @@ _fgss() {
             COMPREPLY=()
         fi
         ;;
-    hosts)
+    hosts | groups | generate)
         COMPREPLY=()
+        ;;
+    add)
+        COMPREPLY=($(compgen -W "--address --port --user --key --jump --group" -- "$cur"))
+        ;;
+    remove)
+        COMPREPLY=($(compgen -W "$(fgss hosts --names 2>/dev/null)" -- "$cur"))
         ;;
     config)
         COMPREPLY=($(compgen -W "--example" -- "$cur"))

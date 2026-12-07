@@ -15,8 +15,11 @@ import (
 func Usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
   fgss [options] run [run-options] <host>[,<host>...] <script|path> [script-args...]
-  fgss hosts [query...]
+  fgss hosts [--ssh] [query...]
   fgss groups [--names] [@group...]
+  fgss generate [-i <ssh-config>]
+  fgss add [--address a] [--port p] [--user u] [--key k] [--jump j] [--group g1,g2] [<name>]
+  fgss remove <host>...
   fgss plugins
   fgss config [--example]
   fgss completion <bash|zsh|fish>
@@ -26,6 +29,12 @@ func Usage(w io.Writer) {
              user@host, an ssh alias from ~/.ssh/config, or a part of one
              alias (must match exactly one host; see "fgss hosts <part>")
              Several hosts: comma-separated, no spaces (web1,web2,db).
+  generate copies hosts (hostname, port, user, key) from an ssh config
+             (default ~/.ssh/config) into hosts.inv; hosts behind a jump host
+             are skipped, hosts already in hosts.inv are never changed.
+             add asks for the values of one host (flags skip the questions;
+             <name> and --address together run without any).
+             remove deletes a host from hosts.inv only.
   <script>   a path, or a name resolved in %s as <name> or <name>.sh
   script-args are passed to the script unchanged, flags included.
 

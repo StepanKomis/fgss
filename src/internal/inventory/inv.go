@@ -47,27 +47,29 @@ type InvError struct{ Err error }
 func (e *InvError) Error() string { return e.Err.Error() }
 func (e *InvError) Unwrap() error { return e.Err }
 
-// LoadInventory reads the ssh config and hosts.inv. Either may be missing.
-// A broken hosts.inv is an error: running against a half-read inventory
+// LoadInventory returns the hosts fgss works with. When hosts.inv exists it
+// is the only source: the ssh config is not read (it is only an input for
+// `fgss generate` and `fgss add`). Without a hosts.inv it falls back to the
+// ssh config, so fgss still works before an inventory is generated.
+// A broken hosts.inv is an *InvError: running against a half-read inventory
 // could hit the wrong machines.
 func LoadInventory() (Inventory, error) {
-	hosts, sshErr := Load()
-	inv := Inventory{Hosts: hosts}
 	if p := InvPath(); p != "" {
 		f, err := os.Open(p)
 		switch {
 		case err == nil:
 			defer f.Close()
-			ih, groups, perr := ParseInv(f)
+			hosts, groups, perr := ParseInv(f)
 			if perr != nil {
-				return inv, &InvError{fmt.Errorf("%s: %w", p, perr)}
+				return Inventory{}, &InvError{fmt.Errorf("%s: %w", p, perr)}
 			}
-			inv = Merge(inv, ih, groups)
+			return Merge(Inventory{}, hosts, groups), nil
 		case !os.IsNotExist(err):
-			return inv, &InvError{err}
+			return Inventory{}, &InvError{err}
 		}
 	}
-	return inv, sshErr
+	hosts, err := Load()
+	return Inventory{Hosts: hosts}, err
 }
 
 // Merge adds the inventory hosts to base; on a clashing alias hosts.inv wins.
