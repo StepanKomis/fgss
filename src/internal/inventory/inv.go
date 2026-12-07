@@ -221,7 +221,39 @@ func ParseInv(r io.Reader) ([]Host, map[string]Group, error) {
 		}
 		out = append(out, *h)
 	}
+	linkAliases(out)
 	return out, groups, nil
+}
+
+// linkAliases sets Names on [host] sections that describe the same
+// connection (same destination, user, port, jump, key, ssh_alias and groups),
+// so `fgss generate` output - one section per alias of an ssh "Host" line -
+// is listed as "web1/web1.iinfo.cz" like the ssh config hosts are.
+// Names keep the file order.
+func linkAliases(hosts []Host) {
+	byConn := map[string][]int{}
+	var order []string
+	for i, h := range hosts {
+		k := strings.Join([]string{h.Dest(), h.User, h.Port, h.Jump, h.Key, h.SSHAlias,
+			strings.Join(h.Groups, ",")}, "\x00")
+		if _, ok := byConn[k]; !ok {
+			order = append(order, k)
+		}
+		byConn[k] = append(byConn[k], i)
+	}
+	for _, k := range order {
+		idx := byConn[k]
+		if len(idx) < 2 {
+			continue
+		}
+		names := make([]string, len(idx))
+		for j, i := range idx {
+			names[j] = hosts[i].Alias
+		}
+		for _, i := range idx {
+			hosts[i].Names = names
+		}
+	}
 }
 
 func fill(dst *string, v string) {

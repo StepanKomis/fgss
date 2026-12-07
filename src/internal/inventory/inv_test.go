@@ -141,3 +141,35 @@ func TestLoadInventoryUsesOnlyHostsInv(t *testing.T) {
 		t.Fatalf("ssh config must not be mixed in: %+v %v", inv, err)
 	}
 }
+
+func TestParseInvLinksAliases(t *testing.T) {
+	const inv = `
+[host web1]
+hostname = web1.example.com
+user = root
+groups = a, b
+
+[host web1.example.com]
+hostname = web1.example.com
+user = root
+groups = a, b
+
+[host db]
+hostname = web1.example.com
+user = root
+groups = a
+`
+	hosts, _, err := ParseInv(strings.NewReader(inv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hosts[0].Label(); got != "web1/web1.example.com" {
+		t.Fatalf("web1 label %q", got)
+	}
+	if hosts[1].Label() != hosts[0].Label() {
+		t.Fatalf("web1.example.com label %q", hosts[1].Label())
+	}
+	if got := hosts[2].Label(); got != "db" {
+		t.Fatalf("db label %q", got)
+	}
+}
